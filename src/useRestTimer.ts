@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { TIMER_ALERT_GRACE_MS, TIMER_FINISHED_DISPLAY_MS, TIMER_TICK_MS } from './config'
 import { readTimerEnabled, readUiState, saveUiState } from './uiState'
-import { armRestChime, playRestChime, showRestNotification } from './restAlerts'
+import { armRestChime, clearRestNotification, playRestChime, showRestNotification } from './restAlerts'
 
 type TimerState = { routineId: string; enabled: boolean; endsAt: number | null }
 
@@ -61,6 +61,7 @@ export function useRestTimer(routineId: string) {
     alertsAvailable: 'Notification' in window && 'serviceWorker' in navigator,
     toggleAlerts: async () => {
       if (alertsEnabled) {
+        void clearRestNotification()
         setAlertsEnabled(false)
         saveUiState('restAlerts', 'false')
         setAlertMessage('Avisos desactivados.')
@@ -82,11 +83,13 @@ export function useRestTimer(routineId: string) {
       }
     },
     toggle: (enabled: boolean) => {
+      void clearRestNotification()
       if (enabled) armRestChime()
       saveUiState('timerEnabled', String(enabled))
       update({ routineId, enabled, endsAt: null })
     },
     start: (seconds: number) => {
+      void clearRestNotification()
       if (!timer.enabled) return
       armRestChime()
       const current = Date.now()
@@ -94,6 +97,7 @@ export function useRestTimer(routineId: string) {
       update({ routineId, enabled: true, endsAt: current + seconds * 1000 })
     },
     stop: () => {
+      void clearRestNotification()
       if (timer.endsAt !== null) update({ ...timer, endsAt: null })
     }
   }
