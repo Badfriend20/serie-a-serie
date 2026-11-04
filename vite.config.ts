@@ -28,7 +28,7 @@ export default defineConfig({
           { src: `${base}pwa-512.png`, sizes: '512x512', type: 'image/png' }
         ]
       },
-      workbox: { navigateFallback: `${base}index.html` }
+      workbox: { navigateFallback: `${base}index.html`, importScripts: [`${base}notification-click.js`] }
     })
   ]
 })

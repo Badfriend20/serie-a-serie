@@ -5,7 +5,7 @@ import { createBackup, parseBackup, prepareImport, type Accent, type ParsedBacku
 import { Button } from '../components/atoms/Button'
 import { Surface } from '../components/atoms/Surface'
 import { MAX_BACKUP_BYTES } from '../config'
-import { readTimerEnabled, readWeightUnit, saveUiState } from '../uiState'
+import { readTimerEnabled, readUiState, readWeightUnit, saveUiState } from '../uiState'
 
 const Stack = styled.div`display:grid; gap:1rem;`
 const Group = styled.div`display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.65rem;`
@@ -29,7 +29,7 @@ export function SettingsPage() {
   const download = () => {
     const { exercises, routines, completed, weightsKg, mode, accent } = useAppStore.getState()
     const backup = createBackup({ exercises, routines, completed, weightsKg, mode, accent },
-      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit() })
+      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true' })
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -67,6 +67,7 @@ export function SettingsPage() {
     if (!keepCurrent && settings) {
       saveUiState('timerEnabled', String(settings.timerEnabled))
       saveUiState('weightUnit', settings.weightUnit)
+      saveUiState('restAlerts', String(settings.restAlerts))
     }
     saveUiState('timer', JSON.stringify({ routineId: '', enabled: timerEnabled, endsAt: null }))
     setPending(null)
@@ -97,7 +98,7 @@ export function SettingsPage() {
         <Note>{pending.name}</Note>
         <p>Rutinas: {pending.backup.data.routines.length}. Pesos en archivo: {backupWeights}; en este dispositivo: {currentWeights}.</p>
         <p>Apariencia en archivo: {modeNames[pending.backup.data.mode]} · {accentNames[pending.backup.data.accent]}.</p>
-        <p>{pending.backup.settings ? `Temporizador: ${pending.backup.settings.timerEnabled ? 'activado' : 'desactivado'}. Unidad: ${pending.backup.settings.weightUnit}.` : 'Respaldo antiguo: no incluye temporizador ni unidad preferida; se conservarán los valores actuales.'}</p>
+        <p>{pending.backup.settings ? `Temporizador: ${pending.backup.settings.timerEnabled ? 'activado' : 'desactivado'}. Unidad: ${pending.backup.settings.weightUnit}. Avisos: ${pending.backup.settings.restAlerts ? 'activados' : 'desactivados'}.` : 'Respaldo antiguo: no incluye temporizador, avisos ni unidad preferida; se conservarán los valores actuales.'}</p>
         {backupWeights === 0 && pending.backup.data.routines.some(routine => routine.entries.length) && <Warning>Este archivo no contiene pesos registrados. No puede recuperar pesos que no fueron guardados en él.</Warning>}
         {lostWeights > 0 && <Warning role="alert">Hay {lostWeights} pesos de ejercicios que no existen en este respaldo; no podrán conservarse al reemplazar las rutinas.</Warning>}
         {currentWeights > backupWeights && <Warning>El archivo contiene menos pesos que los guardados actualmente.</Warning>}

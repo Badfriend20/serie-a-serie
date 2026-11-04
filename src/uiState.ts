@@ -1,4 +1,4 @@
-type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit'
+type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts'
 
 const keyFor = (key: UiKey) => `serie-a-serie:ui:${key}`
 

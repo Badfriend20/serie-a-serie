@@ -12,3 +12,4 @@ export const MIN_REST_SECONDS = 10
 export const MAX_REST_SECONDS = 600
 export const TIMER_TICK_MS = 1000
 export const TIMER_FINISHED_DISPLAY_MS = 15_000
+export const TIMER_ALERT_GRACE_MS = 5_000

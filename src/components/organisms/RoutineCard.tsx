@@ -86,7 +86,9 @@ export function RoutineCard({ id }: { id: string }) {
           <Score><Percent>{percent}%</Percent></Score>
         </Header>
         <Progress><ProgressBar value={percent} label={`Avance de ${routine?.name}`} /></Progress>
-        <RestTimerControls enabled={timer.enabled} remaining={timer.remaining} onToggle={timer.toggle} onSkip={timer.stop} />
+        <RestTimerControls enabled={timer.enabled} remaining={timer.remaining}
+          alertsEnabled={timer.alertsEnabled} alertMessage={timer.alertMessage} alertsAvailable={timer.alertsAvailable}
+          onAlertsToggle={() => { void timer.toggleAlerts() }} onToggle={timer.toggle} onSkip={timer.stop} />
       </StickySummary>
       {complete && <Completion role="status">✓ ¡Rutina completada!</Completion>}
       {celebrating && <Celebration aria-hidden="true">

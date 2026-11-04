@@ -4,7 +4,7 @@ PWA de seguimiento de series para cualquier persona. Cada visitante configura su
 
 ## Estado
 
-MVP funcional: pestaña Entrenar dedicada al seguimiento, pestaña Rutinas para crear y editar, catálogo reutilizable con creación directa desde una rutina, varias rutinas seleccionables, una rutina desplegada a la vez, porcentaje y barra de avance, estado de completado, número de series por ejercicio, reordenación, notas breves por ejercicio, marcas por serie, un peso opcional por ejercicio en kg/lb, temporizador de descanso opcional con tiempo configurable por ejercicio, reinicio manual de marcas o pesos, tema claro/oscuro/sistema y acento configurable, respaldo JSON, instalación PWA y trabajo sin conexión después de la primera visita.
+MVP funcional: pestaña Entrenar dedicada al seguimiento, pestaña Rutinas para crear y editar, catálogo reutilizable con creación directa desde una rutina, varias rutinas seleccionables, una rutina desplegada a la vez, porcentaje y barra de avance, estado de completado, número de series por ejercicio, reordenación, notas breves por ejercicio, marcas por serie, un peso opcional por ejercicio en kg/lb, temporizador de descanso opcional con tiempo configurable por ejercicio, sonido al terminar y avisos del sistema opcionales, reinicio manual de marcas o pesos, tema claro/oscuro/sistema y acento configurable, respaldo JSON, instalación PWA y trabajo sin conexión después de la primera visita.
 
 Consulta [docs/PRODUCTO.md](docs/PRODUCTO.md) para alcance, modelo, decisiones y siguientes ideas.
 
@@ -44,7 +44,7 @@ No se necesita backend, secretos ni cuenta. La URL de Pages debe ser pública pa
 
 ## Datos
 
-`localStorage` conserva los datos bajo `serie-a-serie:v1`. Cada ejercicio de una rutina tiene una nota, un descanso opcional y un peso opcional guardado internamente en kg; el campo de peso se puede editar en kg o lb con conversión automática. Los nombres anteriores con « · » muestran el texto posterior debajo del título sin modificar el dato original. El descanso predeterminado es de 90 s. La preferencia de activar el temporizador y la unidad de peso se recuerdan entre visitas; la cuenta activa se recupera al recargar su rutina. Al actualizar desde la versión con peso por serie, se conserva el último peso no vacío de cada ejercicio. Borrar datos del sitio, usar otro navegador o dispositivo, o navegar en modo privado cambia el conjunto de rutinas disponible. El respaldo JSON versión 2 exporta rutinas, marcas, pesos, tema, acento, temporizador y unidad de peso. La importación muestra una vista previa y permite conservar pesos y apariencia actuales para los ejercicios coincidentes. Los respaldos versión 1 se aceptan, pero pueden traer pesos vacíos o ajustes predeterminados; sus preferencias de temporizador y unidad no están incluidas. No se envían rutinas a un servidor.
+`localStorage` conserva los datos bajo `serie-a-serie:v1`. Cada ejercicio de una rutina tiene una nota, un descanso opcional y un peso opcional guardado internamente en kg; el campo de peso se puede editar en kg o lb con conversión automática. Los nombres anteriores con « · » muestran el texto posterior debajo del título sin modificar el dato original. El descanso predeterminado es de 90 s. La preferencia de activar el temporizador, los avisos y la unidad de peso se recuerdan entre visitas; la cuenta activa se recupera al recargar su rutina. Al terminar el descanso suena un aviso de dos tonos si la app sigue activa y el navegador permite audio. El botón de avisos solicita permiso para mostrar una notificación del sistema cuando la app está oculta y continúa ejecutándose. Android puede suspender la PWA, así que la notificación en segundo plano no está garantizada; el contador se corrige al volver mediante la hora de finalización guardada. El respaldo JSON versión 2 exporta rutinas, marcas, pesos, tema, acento, temporizador, avisos y unidad de peso. La importación muestra una vista previa y permite conservar pesos y apariencia actuales para los ejercicios coincidentes. Los respaldos versión 1 se aceptan, pero pueden traer pesos vacíos o ajustes predeterminados; sus preferencias de temporizador y unidad no están incluidas. No se envían rutinas a un servidor.
 
 ## Estructura
 
@@ -61,6 +61,7 @@ src/
   theme.ts       Tokens y estilos globales
   config.ts      Límites, tiempos y factores de conversión
   useRestTimer.ts Cuenta de descanso y recuperación tras recarga
+  restAlerts.ts  Sonido y notificaciones al terminar el descanso
 ```
 
 Cada archivo de interfaz exporta un componente. Las variaciones visuales usan propiedades transitorias de styled-components y un mismo componente base. Las páginas organizan la composición; el estado y las acciones se consultan cerca de donde se usan.
