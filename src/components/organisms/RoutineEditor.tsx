@@ -4,6 +4,9 @@ import { useAppStore } from '../../store'
 import { Button } from '../atoms/Button'
 import { Surface } from '../atoms/Surface'
 import { TextField } from '../atoms/TextField'
+import { RoutineBlockSettings } from '../molecules/RoutineBlockSettings'
+import { ToggleSwitch } from '../atoms/ToggleSwitch'
+import { getTrainingGroups } from '../../model'
 import { RoutineEntrySettings } from '../molecules/RoutineEntrySettings'
 import { MAX_ENTRIES_PER_ROUTINE, MAX_EXERCISES, MAX_NAME_LENGTH, MAX_SETS_PER_EXERCISE } from '../../config'
 
@@ -22,6 +25,8 @@ export function RoutineEditor({ id }: { id: string }) {
   const routine = useAppStore(state => state.routines.find(item => item.id === id))
   const exercises = useAppStore(state => state.exercises)
   const { addEntry, createExerciseInRoutine, removeEntry, moveEntry, setCount, renameRoutine, removeRoutine } = useAppStore.getState()
+  const { addBlock, assignBlock, setGrouped, moveGroup } = useAppStore.getState()
+  const groups = routine ? getTrainingGroups(routine, true) : []
   const create = (event: FormEvent) => {
     event.preventDefault()
     if (!name.trim()) return
@@ -32,10 +37,30 @@ export function RoutineEditor({ id }: { id: string }) {
     <Surface aria-label={`Editar ${routine?.name ?? 'rutina'}`}>
       <Stack>
         <div><h2>{routine?.name}</h2><Note>Organiza los ejercicios y la cantidad de series.</Note></div>
+        <div>
+          <h3>Bloques opcionales</h3>
+          <Note>Agrupa ejercicios para alternar sus series. Los ejercicios sin bloque mantienen el modo individual.</Note>
+          <Actions><Button onClick={() => addBlock(id)} disabled={(routine?.blocks?.length ?? 0) >= MAX_ENTRIES_PER_ROUTINE}>+ Crear bloque</Button>
+            {!!routine?.blocks?.length && <ToggleSwitch left="Individual" right="Por bloques" checked={routine.grouped === true}
+              label="Modalidad de entrenamiento" onChange={checked => setGrouped(id, checked)} />}</Actions>
+          {routine?.blocks?.map(block => <RoutineBlockSettings key={block.id} routineId={id} block={block} />)}
+          {!!routine?.blocks?.length && <Note>Orden de entrenamiento por bloques: {groups.map(group => group.block?.name ?? exercises.find(exercise => exercise.id === group.entries[0].exerciseId)?.name ?? 'Ejercicio').join(' → ')}</Note>}
+        </div>
         <div>{routine?.entries.map((entry, index) => <Row key={entry.id}>
           <EntryBody>
             <strong>{index + 1}. {exercises.find(exercise => exercise.id === entry.exerciseId)?.name ?? 'Ejercicio eliminado'}</strong>
             <RoutineEntrySettings routineId={id} entry={entry} />
+            {!!routine.blocks?.length && <div><Label htmlFor={'block-' + entry.id}>Agrupación</Label>
+              <Select id={'block-' + entry.id} value={routine.blocks.find(block => block.entryIds.includes(entry.id))?.id ?? ''}
+                onChange={event => assignBlock(id, entry.id, event.target.value || null)}>
+                <option value="">Individual</option>
+                {routine.blocks.map(block => <option key={block.id} value={block.id}>{block.name}</option>)}
+              </Select>
+              {groups.find(group => group.entries[0].id === entry.id)?.block && <Actions>
+                <Button size="small" disabled={groups[0]?.entries[0].id === entry.id} onClick={() => moveGroup(id, entry.id, -1)}>↑ Bloque</Button>
+                <Button size="small" disabled={groups[groups.length - 1]?.entries[0].id === entry.id} onClick={() => moveGroup(id, entry.id, 1)}>↓ Bloque</Button>
+              </Actions>}
+            </div>}
           </EntryBody>
           <Actions>
             <Button size="small" aria-label={`Quitar una serie del ejercicio ${index + 1}`} disabled={entry.sets <= 1} onClick={() => setCount(id, entry.id, entry.sets - 1)}>−</Button>

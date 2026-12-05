@@ -28,7 +28,7 @@ const Indicator = styled.span<{ $done: boolean }>`
   color:${({ theme }) => theme.onSuccess}; line-height:1; font-weight:900;
 `
 
-export function SetTracker({ entry, index, onSetCompleted }: { entry: RoutineEntry; index: number; onSetCompleted: () => void }) {
+export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, showRest = true }: { entry: RoutineEntry; index: number; onSetCompleted: (setIndex: number) => void; onSetUncompleted?: () => void; showRest?: boolean }) {
   const marks = useAppStore(state => state.completed[entry.id])
   const toggleSet = useAppStore(state => state.toggleSet)
   const exercises = useAppStore(state => state.exercises)
@@ -45,7 +45,7 @@ export function SetTracker({ entry, index, onSetCompleted }: { entry: RoutineEnt
           <Name>{title ?? 'Ejercicio eliminado'}</Name>
           {existingDetails && <Details>{existingDetails}</Details>}
           {entry.note?.trim() && <Details>{entry.note.trim()}</Details>}
-          {entry.restSeconds && <Details>Descanso: {entry.restSeconds} s</Details>}
+          {showRest && entry.restSeconds && <Details>Descanso: {entry.restSeconds} s</Details>}
         </Title>
         {complete && <Complete role="img" aria-label="Ejercicio completado">✓</Complete>}
       </Heading>
@@ -56,7 +56,8 @@ export function SetTracker({ entry, index, onSetCompleted }: { entry: RoutineEnt
             aria-pressed={marks?.[index] ?? false} onClick={() => {
               const wasDone = marks?.[index] ?? false
               toggleSet(entry.id, index)
-              if (!wasDone) onSetCompleted()
+              if (!wasDone) onSetCompleted(index)
+              else onSetUncompleted?.()
             }}>
             <Indicator $done={marks?.[index] ?? false} aria-hidden="true">{marks?.[index] ? '✓' : ''}</Indicator>
             <span>Serie {index + 1}</span>

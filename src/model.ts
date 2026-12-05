@@ -1,11 +1,13 @@
-import { MAX_ENTRIES_PER_ROUTINE, MAX_ENTRY_NOTE_LENGTH, MAX_EXERCISES, MAX_NAME_LENGTH,
+import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_ENTRY_NOTE_LENGTH, MAX_EXERCISES, MAX_NAME_LENGTH,
   MAX_REST_SECONDS, MAX_ROUTINES, MAX_SETS_PER_EXERCISE, MAX_WEIGHT_KG, MIN_REST_SECONDS } from './config'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export type Accent = 'coral' | 'mint' | 'violet'
 export type Exercise = { id: string; name: string }
 export type RoutineEntry = { id: string; exerciseId: string; sets: number; note?: string; restSeconds?: number }
-export type Routine = { id: string; name: string; entries: RoutineEntry[] }
+export type BlockRestMode = 'round' | 'each' | 'none'
+export type RoutineBlock = { id: string; name: string; entryIds: string[]; restMode: BlockRestMode; restSeconds?: number }
+export type Routine = { id: string; name: string; entries: RoutineEntry[]; blocks?: RoutineBlock[]; grouped?: boolean }
 export type AppData = {
   exercises: Exercise[]
   routines: Routine[]
@@ -37,6 +39,46 @@ export function getRoutineProgress(routine: Routine, completed: AppData['complet
   const done = routine.entries.reduce((sum, entry) =>
     sum + (completed[entry.id]?.slice(0, entry.sets).filter(Boolean).length ?? 0), 0)
   return { total, done, percent: total ? Math.round(done / total * 100) : 0, complete: total > 0 && done === total }
+}
+
+// A block occupies the position of its first member in the original entry order.
+export function getTrainingGroups(routine: Routine, grouped = routine.grouped === true) {
+  const blocks = grouped ? routine.blocks ?? [] : []
+  const seen = new Set<string>()
+  const groups: { block?: RoutineBlock; entries: RoutineEntry[] }[] = []
+  for (const entry of routine.entries) {
+    const block = blocks.find(item => item.entryIds.includes(entry.id))
+    if (!block) groups.push({ entries: [entry] })
+    else if (!seen.has(block.id)) {
+      seen.add(block.id)
+      groups.push({ block, entries: routine.entries.filter(item => block.entryIds.includes(item.id)) })
+    }
+  }
+  return groups
+}
+
+export function pruneBlocks(routine: Routine): Routine {
+  if (!routine.blocks) return routine
+  const ids = new Set(routine.entries.map(entry => entry.id))
+  return { ...routine, blocks: routine.blocks.map(block => ({
+    ...block, entryIds: block.entryIds.filter(id => ids.has(id))
+  })) }
+}
+
+// Completion is derived from the same marks used in individual mode.
+// Unequal set counts are allowed: only members with that round participate.
+export function isRoundComplete(entries: RoutineEntry[], completed: AppData['completed'], index: number) {
+  return entries.every(entry => entry.sets <= index || completed[entry.id]?.[index] === true)
+}
+
+export function getRestAfterSet(routine: Routine, entry: RoutineEntry, index: number,
+  completed: AppData['completed']): number | null {
+  if (getRoutineProgress(routine, completed).complete) return null
+  const group = getTrainingGroups(routine).find(item => item.entries.some(member => member.id === entry.id))
+  const block = group?.block
+  if (!block || block.restMode === 'each' || (group?.entries.length ?? 0) < 2) return entry.restSeconds ?? DEFAULT_REST_SECONDS
+  if (block.restMode === 'none' || !group || !isRoundComplete(group.entries, completed, index)) return null
+  return block.restSeconds ?? DEFAULT_REST_SECONDS
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -108,7 +150,32 @@ export function parseBackup(input: unknown): ParsedBackup {
         ...(typeof item.note === 'string' ? { note: item.note } : {}),
         ...(typeof item.restSeconds === 'number' ? { restSeconds: item.restSeconds } : {}) }
     })
-    return { id: value.id, name: value.name.trim(), entries }
+    if (value.grouped !== undefined && typeof value.grouped !== 'boolean') throw new Error('Modalidad de rutina inválida.')
+    const members = new Set(entries.map(entry => entry.id))
+    const assigned = new Set<string>()
+    const blockIds = new Set<string>()
+    if (value.blocks !== undefined && (!Array.isArray(value.blocks) || value.blocks.length > MAX_ENTRIES_PER_ROUTINE)) {
+      throw new Error('Bloques de rutina inválidos.')
+    }
+    const blocks: RoutineBlock[] = (Array.isArray(value.blocks) ? value.blocks : []).map((block: unknown) => {
+      if (!isRecord(block) || typeof block.id !== 'string' || !block.id || blockIds.has(block.id) ||
+          typeof block.name !== 'string' || !block.name.trim() || block.name.length > MAX_NAME_LENGTH ||
+          !Array.isArray(block.entryIds) || !['round', 'each', 'none'].includes(String(block.restMode)) ||
+          (block.restSeconds !== undefined && (!Number.isInteger(block.restSeconds) ||
+            (block.restSeconds as number) < MIN_REST_SECONDS || (block.restSeconds as number) > MAX_REST_SECONDS))) {
+        throw new Error('Hay bloques inválidos en el respaldo.')
+      }
+      blockIds.add(block.id)
+      const entryIds = block.entryIds.map((member: unknown) => {
+        if (typeof member !== 'string' || !members.has(member) || assigned.has(member)) throw new Error('Hay ejercicios duplicados o inexistentes en los bloques.')
+        assigned.add(member)
+        return member
+      })
+      return { id: block.id, name: block.name.trim(), entryIds, restMode: block.restMode as BlockRestMode,
+        ...(typeof block.restSeconds === 'number' ? { restSeconds: block.restSeconds } : {}) }
+    })
+    return { id: value.id, name: value.name.trim(), entries,
+      ...(value.blocks !== undefined ? { blocks } : {}), ...(typeof value.grouped === 'boolean' ? { grouped: value.grouped } : {}) }
   })
   if (new Set(routines.map(value => value.id)).size !== routines.length) throw new Error('Hay rutinas duplicadas.')
   const completed: Record<string, boolean[]> = {}
