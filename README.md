@@ -65,3 +65,7 @@ src/
 ```
 
 Cada archivo de interfaz exporta un componente. Las variaciones visuales usan propiedades transitorias de styled-components y un mismo componente base. Las páginas organizan la composición; el estado y las acciones se consultan cerca de donde se usan.
+
+## Entrenamiento por bloques (opcional)
+
+En Rutinas, crea bloques y asigna ejercicios mediante el selector Agrupación. Cada bloque tiene un nombre y descanso por ronda, por serie o sin temporizador automático. Se necesitan dos ejercicios para que se muestre como bloque; los ejercicios sueltos siguen funcionando como antes. En Entrenamiento cambia entre Individual y Por bloques sin reiniciar marcas ni pesos. La modalidad se guarda por rutina. Una ronda termina cuando todos los ejercicios que tienen esa serie la han marcado; pueden tener distinto número de series. Los bloques se muestran en la posición de su primer integrante y se pueden mover desde Rutinas. Eliminar un bloque no elimina ejercicios. El JSON v2 incorpora los campos opcionales `grouped` y `blocks` en cada rutina (id, name, entryIds, restMode y restSeconds opcional); los respaldos anteriores siguen siendo compatibles.

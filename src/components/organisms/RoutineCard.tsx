@@ -5,7 +5,8 @@ import { Button } from '../atoms/Button'
 import { ProgressBar } from '../atoms/ProgressBar'
 import { Surface } from '../atoms/Surface'
 import { SetTracker } from '../molecules/SetTracker'
-import { getRoutineProgress } from '../../model'
+import { getRoutineProgress, getTrainingGroups, getRestAfterSet, isRoundComplete } from '../../model'
+import { ToggleSwitch } from '../atoms/ToggleSwitch'
 import { DEFAULT_REST_SECONDS } from '../../config'
 import { useRestTimer } from '../../useRestTimer'
 import { RestTimerControls } from '../molecules/RestTimerControls'
@@ -55,6 +56,13 @@ const Actions = styled.div`display:flex; flex-wrap:wrap; gap:.45rem; margin-top:
 const Items = styled.div`display:grid; gap:1rem; margin-top:1.2rem;`
 const Item = styled.div`padding:1rem; background:${({ theme }) => theme.elevated}; border:1px solid ${({ theme }) => theme.border}; border-radius:15px;`
 
+const Block = styled.section`
+  display:grid; gap:.75rem; padding:1rem; border:1px solid ${({ theme }) => theme.accentStrong};
+  border-radius:15px; background:${({ theme }) => theme.surface};
+`
+const BlockTitle = styled.h3`margin:0; font-size:1rem; overflow-wrap:anywhere;`
+const Mode = styled.div`display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem;`
+
 export function RoutineCard({ id }: { id: string }) {
   const routines = useAppStore(state => state.routines)
   const routine = routines.find(item => item.id === id)
@@ -63,6 +71,9 @@ export function RoutineCard({ id }: { id: string }) {
   const resetRoutineMarks = useAppStore(state => state.resetRoutineMarks)
   const resetRoutineWeights = useAppStore(state => state.resetRoutineWeights)
   const timer = useRestTimer(id)
+  const setGrouped = useAppStore(state => state.setGrouped)
+  const groups = routine ? getTrainingGroups(routine) : []
+  const hasBlocks = routine?.blocks?.some(block => block.entryIds.length >= 2) ?? false
   const { total, done, percent, complete } = routine ? getRoutineProgress(routine, completed) : { total: 0, done: 0, percent: 0, complete: false }
   const wasComplete = useRef(complete)
   const [celebrating, setCelebrating] = useState(false)
@@ -95,14 +106,28 @@ export function RoutineCard({ id }: { id: string }) {
         <FestiveBadge>🎉 ¡Rutina completada!</FestiveBadge>
         {Array.from({ length: 12 }, (_, index) => <Confetti key={index} $index={index} />)}
       </Celebration>}
-      {routine?.entries.length ? <Items>{routine.entries.map((entry, index) => (
-        <Item key={entry.id}>
-          <SetTracker entry={entry} index={index + 1} onSetCompleted={() => {
-            if (routine && getRoutineProgress(routine, useAppStore.getState().completed).complete) timer.stop()
-            else timer.start(entry.restSeconds ?? DEFAULT_REST_SECONDS)
-          }} />
-        </Item>
-      ))}</Items> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
+      {hasBlocks && <Mode><strong>Modalidad</strong><ToggleSwitch left="Individual" right="Por bloques" checked={routine?.grouped === true}
+        label="Entrenamiento por bloques" onChange={checked => { timer.stop(); setGrouped(id, checked) }} /></Mode>}
+      {routine?.entries.length ? <Items>{groups.map(group => {
+        const block = group.entries.length >= 2 ? group.block : undefined
+        const rounds = Math.max(...group.entries.map(entry => entry.sets))
+        const doneRounds = Array.from({ length: rounds }, (_, index) => isRoundComplete(group.entries, completed, index)).filter(Boolean).length
+        const Group = block ? Block : Item
+        return <Group key={block?.id ?? group.entries[0].id}>
+          {block && <div><BlockTitle>{block.name}</BlockTitle><Muted>{doneRounds} de {rounds} rondas · {block.restMode === 'round'
+            ? (block.restSeconds ?? DEFAULT_REST_SECONDS) + ' s por ronda'
+            : block.restMode === 'none' ? 'Sin descanso automático' : 'Descanso por serie'}</Muted></div>}
+          {group.entries.map(entry => <SetTracker key={entry.id} entry={entry} index={routine.entries.indexOf(entry) + 1}
+            showRest={!block || block.restMode === 'each'} onSetUncompleted={block ? timer.stop : undefined}
+            onSetCompleted={setIndex => {
+              const state = useAppStore.getState()
+              const current = state.routines.find(item => item.id === id)
+              const seconds = current ? getRestAfterSet(current, entry, setIndex, state.completed) : null
+              if (seconds === null) timer.stop()
+              else timer.start(seconds)
+            }} />)}
+        </Group>
+      })}</Items> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
       <Actions>
         <Button size="small" variant="quiet" disabled={done === 0} onClick={() => {
           if (window.confirm('¿Reiniciar las series completadas de esta rutina? Los pesos se conservarán.')) {

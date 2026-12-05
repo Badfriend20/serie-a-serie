@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { emptyData, migrateWeights, type Accent, type AppData, type ThemeMode } from './model'
+import { emptyData, migrateWeights, pruneBlocks, getTrainingGroups, type RoutineBlock, type Accent, type AppData, type ThemeMode } from './model'
 import { MAX_ENTRIES_PER_ROUTINE, MAX_ENTRY_NOTE_LENGTH, MAX_EXERCISES, MAX_NAME_LENGTH,
   MAX_REST_SECONDS, MAX_ROUTINES, MAX_WEIGHT_KG, MIN_REST_SECONDS } from './config'
 
@@ -18,6 +18,12 @@ type AppStore = AppData & {
   setCount: (routineId: string, entryId: string, count: number) => void
   setEntryNote: (routineId: string, entryId: string, note: string) => void
   setEntryRest: (routineId: string, entryId: string, seconds: number | null) => void
+  setGrouped: (routineId: string, grouped: boolean) => void
+  addBlock: (routineId: string) => void
+  updateBlock: (routineId: string, blockId: string, patch: Partial<Pick<RoutineBlock, 'name' | 'restMode' | 'restSeconds'>>) => void
+  removeBlock: (routineId: string, blockId: string) => void
+  assignBlock: (routineId: string, entryId: string, blockId: string | null) => void
+  moveGroup: (routineId: string, entryId: string, direction: -1 | 1) => void
   toggleSet: (entryId: string, index: number) => void
   setWeightKg: (entryId: string, weight: number | null) => void
   resetRoutineMarks: (routineId: string) => void
@@ -36,7 +42,7 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
   renameExercise: (exerciseId, name) => set(state => ({ exercises: state.exercises.map(exercise =>
     exercise.id === exerciseId ? { ...exercise, name: name.trim() } : exercise) })),
   removeExercise: exerciseId => set(state => {
-    const routines = state.routines.map(routine => ({ ...routine, entries: routine.entries.filter(entry => entry.exerciseId !== exerciseId) }))
+    const routines = state.routines.map(routine => pruneBlocks({ ...routine, entries: routine.entries.filter(entry => entry.exerciseId !== exerciseId) }))
     const retained = new Set(routines.flatMap(routine => routine.entries.map(entry => entry.id)))
     return {
       exercises: state.exercises.filter(exercise => exercise.id !== exerciseId), routines,
@@ -73,7 +79,7 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     delete completed[entryId]
     delete weightsKg[entryId]
     return { completed, weightsKg, routines: state.routines.map(routine => routine.id === routineId ?
-      { ...routine, entries: routine.entries.filter(entry => entry.id !== entryId) } : routine) }
+      pruneBlocks({ ...routine, entries: routine.entries.filter(entry => entry.id !== entryId) }) : routine) }
   }),
   moveEntry: (routineId, entryId, direction) => set(state => ({ routines: state.routines.map(routine => {
     if (routine.id !== routineId) return routine
@@ -97,6 +103,42 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     return { routines: state.routines.map(routine => routine.id === routineId ? { ...routine,
       entries: routine.entries.map(entry => entry.id === entryId ? { ...entry, restSeconds: seconds ?? undefined } : entry) } : routine) }
   }),
+  setGrouped: (routineId, grouped) => set(state => ({ routines: state.routines.map(routine =>
+    routine.id === routineId ? { ...routine, grouped } : routine) })),
+  addBlock: routineId => set(state => ({ routines: state.routines.map(routine => {
+    if (routine.id !== routineId || (routine.blocks?.length ?? 0) >= MAX_ENTRIES_PER_ROUTINE) return routine
+    const blocks = routine.blocks ?? []
+    let number = blocks.length + 1
+    while (blocks.some(block => block.name === 'Bloque ' + number)) number++
+    return { ...routine, blocks: [...blocks, { id: id(), name: 'Bloque ' + number, entryIds: [], restMode: 'round' }] }
+  }) })),
+  updateBlock: (routineId, blockId, patch) => set(state => {
+    if (patch.name !== undefined && (!patch.name.trim() || patch.name.length > MAX_NAME_LENGTH)) return state
+    if (patch.restMode !== undefined && !['round', 'each', 'none'].includes(patch.restMode)) return state
+    if (patch.restSeconds !== undefined && (!Number.isInteger(patch.restSeconds) ||
+        patch.restSeconds < MIN_REST_SECONDS || patch.restSeconds > MAX_REST_SECONDS)) return state
+    return { routines: state.routines.map(routine => routine.id === routineId ? {
+      ...routine, blocks: routine.blocks?.map(block => block.id === blockId ? { ...block, ...patch } : block)
+    } : routine) }
+  }),
+  removeBlock: (routineId, blockId) => set(state => ({ routines: state.routines.map(routine =>
+    routine.id === routineId ? { ...routine, blocks: routine.blocks?.filter(block => block.id !== blockId) } : routine) })),
+  assignBlock: (routineId, entryId, blockId) => set(state => ({ routines: state.routines.map(routine => {
+    if (routine.id !== routineId || !routine.entries.some(entry => entry.id === entryId) ||
+        (blockId !== null && !routine.blocks?.some(block => block.id === blockId))) return routine
+    return { ...routine, blocks: routine.blocks?.map(block => ({
+      ...block, entryIds: [...block.entryIds.filter(id => id !== entryId), ...(block.id === blockId ? [entryId] : [])]
+    })) }
+  }) })),
+  moveGroup: (routineId, entryId, direction) => set(state => ({ routines: state.routines.map(routine => {
+    if (routine.id !== routineId) return routine
+    const groups = getTrainingGroups(routine, true)
+    const from = groups.findIndex(group => group.entries.some(entry => entry.id === entryId))
+    const to = from + direction
+    if (from < 0 || to < 0 || to >= groups.length) return routine
+    ;[groups[from], groups[to]] = [groups[to], groups[from]]
+    return { ...routine, entries: groups.flatMap(group => group.entries) }
+  }) })),
   toggleSet: (entryId, index) => set(state => {
     const entry = state.routines.flatMap(routine => routine.entries).find(item => item.id === entryId)
     if (!entry || index < 0 || index >= entry.sets) return state
