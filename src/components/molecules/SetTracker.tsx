@@ -1,10 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import styled, { keyframes } from 'styled-components'
+import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { RoutineEntry } from '../../model'
 import { DEFAULT_REST_SECONDS } from '../../config'
 import { readCollapseCompleted, readHaptics, subscribeUiState } from '../../uiState'
 import { ExerciseWeight } from './ExerciseWeight'
+import { Collapse } from '../atoms/MotionPanel'
+import { motion, checkIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
 import { ProgressBar } from '../atoms/ProgressBar'
 
@@ -24,8 +26,8 @@ const Status = styled.span<{ $state:string }>`
   font-size:.75rem; font-weight:750; color:${({theme,$state})=>$state==='Completado'?theme.success:$state==='Pendiente'?theme.muted:theme.accentStrong};
 `
 const Count = styled.span`flex:none; font-variant-numeric:tabular-nums; font-weight:750; color:${({theme})=>theme.muted};`
+const Content = styled.div`display:grid; gap:.7rem; min-width:0;`
 const Grid = styled.div`display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem;`
-const pop = keyframes`0% { transform:scale(.78); } 60% { transform:scale(1.15); } 100% { transform:scale(1); }`
 const SetButton = styled.button<{ $done:boolean; $next:boolean }>`
   display:grid; place-items:center; align-content:center; gap:.15rem; min-width:0; min-height:64px; padding:.4rem .15rem;
   border:1px solid ${({theme,$done,$next})=>$done?theme.success:$next?theme.accentStrong:theme.border};
@@ -37,7 +39,7 @@ const SetButton = styled.button<{ $done:boolean; $next:boolean }>`
 const Indicator = styled.span<{ $done:boolean }>`
   display:grid; place-items:center; width:23px; height:23px; border-radius:50%; border:2px solid ${({theme,$done})=>$done?theme.success:theme.muted};
   background:${({theme,$done})=>$done?theme.success:'transparent'}; color:${({theme})=>theme.onSuccess};
-  & > svg { animation:${pop} .22s ease-out; }
+  & > svg { animation:${checkIn} ${motion.normal}ms ${motion.ease}; }
 `
 export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, showRest = true, active=false, suggestedIndex }: {
   entry:RoutineEntry; index:number; onSetCompleted:(setIndex:number)=>void; onSetUncompleted?:()=>void;
@@ -63,9 +65,9 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
         {!collapsed && existingDetails && <Details>{existingDetails}</Details>}
         {!collapsed && entry.note?.trim() && <Details>{entry.note.trim()}</Details>}
       </Title><Count>{done}/{entry.sets}</Count>
-      <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed?'rotate(180deg)':undefined}}/>
+      <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
     </Heading>
-    {!collapsed && <>
+    <Collapse open={!collapsed}><Content>
       <ExerciseWeight entryId={entry.id} exerciseName={name??'ejercicio'}/>
       <Grid aria-label={'Series de '+(name??'ejercicio')}>
         {Array.from({length:entry.sets},(_,setIndex)=>{
@@ -84,6 +86,6 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
       </Grid>
       <ProgressBar value={done/entry.sets*100} label={'Avance de '+(name??'ejercicio')}/>
       {showRest && <Details>Descanso: {entry.restSeconds??DEFAULT_REST_SECONDS} s</Details>}
-    </>}
+    </Content></Collapse>
   </Shell>
 }
