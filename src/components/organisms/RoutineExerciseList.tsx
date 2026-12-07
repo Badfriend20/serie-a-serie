@@ -3,6 +3,7 @@ import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { Routine } from '../../model'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_EXERCISES, MAX_NAME_LENGTH, MAX_SETS_PER_EXERCISE } from '../../config'
+import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { RoutineEntrySettings } from '../molecules/RoutineEntrySettings'
@@ -24,6 +25,7 @@ const ExerciseRow = styled.div`
 `
 
 export function RoutineExerciseList({ routine }: { routine: Routine }) {
+  const confirm = useConfirm()
   const { id, entries, blocks = [] } = routine
   const exercises = useAppStore(state => state.exercises)
   const { addEntry, createExerciseInRoutine, setCount, moveEntry, removeEntry } = useAppStore.getState()
@@ -35,7 +37,8 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
   const [name, setName] = useState('')
   const [feedback, setFeedback] = useState('')
   const full = entries.length >= MAX_ENTRIES_PER_ROUTINE
-  const filtered = exercises.filter(exercise => exercise.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  const normalize = (value:string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase()
+  const filtered = exercises.filter(exercise => normalize(exercise.name).includes(normalize(query.trim())))
   const exerciseName = (exerciseId: string) => exercises.find(exercise => exercise.id === exerciseId)?.name ?? 'Ejercicio eliminado'
   const append = (exerciseId?: string) => {
     if (full) return
@@ -105,8 +108,8 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
           <EditorActions>
             <Button size="small" disabled={index === 0} onClick={() => moveEntry(id, entry.id, -1)}>↑ Subir</Button>
             <Button size="small" disabled={index === entries.length - 1} onClick={() => moveEntry(id, entry.id, 1)}>↓ Bajar</Button>
-            <Button size="small" variant="danger" onClick={() => {
-              if (window.confirm('¿Quitar «' + label + '» de esta rutina? Se eliminarán sus series registradas y su peso de esta rutina.')) {
+            <Button size="small" variant="danger" onClick={async () => {
+              if (await confirm({title:'Quitar ejercicio',message:'Se eliminarán las series registradas y el peso de «'+label+'» en esta rutina.',action:'Quitar',danger:true})) {
                 removeEntry(id, entry.id); setExpanded(null)
               }
             }}>Quitar ejercicio</Button>
