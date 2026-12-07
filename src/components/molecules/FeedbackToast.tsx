@@ -1,6 +1,8 @@
 import styled from 'styled-components'
+import { motion, dockIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
 const Toast = styled.div`
+  animation:${dockIn} ${motion.normal}ms ${motion.ease};
   position:fixed; z-index:8; left:50%; transform:translateX(-50%);
   bottom:calc(var(--nav-bottom, 0px) + var(--rest-space, 0px) + .75rem);
   max-width:calc(100% - 2rem); width:max-content; padding:.65rem .9rem;
