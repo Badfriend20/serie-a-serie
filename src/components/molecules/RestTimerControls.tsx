@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import styled from 'styled-components'
 import { Button } from '../atoms/Button'
 import { ToggleSwitch } from '../atoms/ToggleSwitch'
@@ -22,7 +23,7 @@ const Dock = styled.section`
   @media (min-width:1024px) { left:calc(50% + 105px); }
 `
 const Main = styled.div`display:flex; align-items:center; gap:.65rem; min-width:0;`
-const Ring = styled.div`position:relative; width:66px; height:66px; flex:none; display:grid; place-items:center;`
+const Ring = styled.div`color:${({theme})=>theme.accentStrong}; position:relative; width:66px; height:66px; flex:none; display:grid; place-items:center;`
 const Clock = styled.strong`position:absolute; font-size:1rem; font-variant-numeric:tabular-nums;`
 const Info = styled.div`flex:1; min-width:0; display:grid; gap:.12rem; overflow-wrap:anywhere; strong { font-size:.95rem; }`
 const Actions = styled.div`
@@ -57,7 +58,7 @@ export function RestTimerPlayer({ timer, next }: { timer:Timer; next:string|null
   const remaining=timer.remaining??0
   const time=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')
   const fraction=timer.duration?Math.min(1,remaining/timer.duration):0
-  return <Dock ref={ref} aria-label="Temporizador de descanso">
+  return createPortal(<Dock ref={ref} aria-label="Temporizador de descanso">
     <Main>
       <Ring><svg width="66" height="66" viewBox="0 0 66 66" aria-hidden="true">
         <circle cx="33" cy="33" r="29" fill="none" stroke="currentColor" opacity=".15" strokeWidth="4"/>
@@ -74,5 +75,5 @@ export function RestTimerPlayer({ timer, next }: { timer:Timer; next:string|null
       <Button size="small" aria-label={timer.paused?'Reanudar descanso':'Pausar descanso'} onClick={timer.pauseResume}><Icon name={timer.paused?'play':'pause'}/>{timer.paused?'Reanudar':'Pausar'}</Button>
       <Button size="small" variant="quiet" aria-label="Agregar 15 segundos" disabled={remaining>=MAX_REST_SECONDS} onClick={()=>timer.adjust(15)}>+15 s</Button>
     </Actions>}
-  </Dock>
+  </Dock>,document.body)
 }
