@@ -9,6 +9,7 @@ import { useConfirm } from '../components/atoms/ConfirmDialog'
 import { ToggleSwitch } from '../components/atoms/ToggleSwitch'
 import { Button } from '../components/atoms/Button'
 import { Surface } from '../components/atoms/Surface'
+import { clearRestNotification } from '../restAlerts'
 import { MAX_BACKUP_BYTES } from '../config'
 import { readTimerEnabled, readUiState, readWeightUnit, saveUiState, readHaptics, readCollapseCompleted } from '../uiState'
 
@@ -23,7 +24,7 @@ const Swatch = styled.span<{ $color:string }>`width:18px; height:18px; border-ra
 const modeNames: Record<ThemeMode, string> = { system: 'Sistema', light: 'Claro', dark: 'Oscuro' }
 const accentNames: Record<Accent, string> = { coral: 'Coral', mint: 'Menta', violet: 'Violeta' }
 
-export function SettingsPage({ updates }: { updates: PwaUpdates }) {
+export function SettingsPage({ updates, onImported }: { updates: PwaUpdates; onImported:()=>void }) {
   const confirm = useConfirm()
   const [haptics,setHaptics] = useState(readHaptics)
   const [collapse,setCollapse] = useState(readCollapseCompleted)
@@ -39,7 +40,7 @@ export function SettingsPage({ updates }: { updates: PwaUpdates }) {
   const download = () => {
     const { exercises, routines, completed, weightsKg, mode, accent } = useAppStore.getState()
     const backup = createBackup({ exercises, routines, completed, weightsKg, mode, accent },
-      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true' })
+      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true', haptics:readHaptics(),collapseCompleted:readCollapseCompleted() })
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -78,10 +79,14 @@ export function SettingsPage({ updates }: { updates: PwaUpdates }) {
       saveUiState('timerEnabled', String(settings.timerEnabled))
       saveUiState('weightUnit', settings.weightUnit)
       saveUiState('restAlerts', String(settings.restAlerts))
+      if(settings.haptics!==undefined){saveUiState('haptics',String(settings.haptics));setHaptics(settings.haptics)}
+      if(settings.collapseCompleted!==undefined){saveUiState('collapseCompleted',String(settings.collapseCompleted));setCollapse(settings.collapseCompleted)}
     }
     saveUiState('timer', JSON.stringify({ routineId: '', enabled: timerEnabled, endsAt: null }))
+    void clearRestNotification()
+    onImported()
     setPending(null)
-    setMessage('Respaldo importado correctamente.')
+    setMessage('Respaldo importado correctamente: '+data.routines.length+' rutinas, '+data.exercises.length+' ejercicios y '+Object.keys(next.weightsKg).length+' pesos.')
   }
   const currentWeights = useAppStore(state => Object.keys(state.weightsKg).length)
   const backupWeights = pending ? Object.keys(pending.backup.data.weightsKg).length : 0
