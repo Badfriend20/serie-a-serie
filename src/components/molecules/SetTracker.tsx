@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import styled, { keyframes } from 'styled-components'
 import { useAppStore } from '../../store'
 import type { RoutineEntry } from '../../model'
 import { DEFAULT_REST_SECONDS } from '../../config'
-import { readCollapseCompleted, readHaptics } from '../../uiState'
+import { readCollapseCompleted, readHaptics, subscribeUiState } from '../../uiState'
 import { ExerciseWeight } from './ExerciseWeight'
 import { Icon } from '../atoms/Icon'
 import { ProgressBar } from '../atoms/ProgressBar'
@@ -52,8 +52,9 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
   const done = Array.from({length:entry.sets},(_,i)=>marks?.[i]===true).filter(Boolean).length
   const complete = entry.sets>0 && done===entry.sets
   const state = complete?'Completado':active||done>0?'En progreso':suggestedIndex!==undefined?'Siguiente':'Pendiente'
-  const [collapsed,setCollapsed] = useState(()=>complete && readCollapseCompleted())
-  useEffect(()=>{setCollapsed(complete && readCollapseCompleted())},[complete])
+  const autoCollapse = useSyncExternalStore(subscribeUiState,readCollapseCompleted)
+  const [collapsed,setCollapsed] = useState(()=>complete && autoCollapse)
+  useEffect(()=>{setCollapsed(complete && autoCollapse)},[complete,autoCollapse])
   return <Shell $state={state}>
     <Heading aria-expanded={!collapsed} onClick={()=>setCollapsed(value=>!value)}>
       <Number aria-hidden="true">{index}</Number><Title>
