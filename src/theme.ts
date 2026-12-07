@@ -44,7 +44,14 @@ export const GlobalStyle = createGlobalStyle`
   body { margin: 0; min-width: 320px; background: ${({ theme }) => theme.background};
     color: ${({ theme }) => theme.text}; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
   #root { min-height: 100dvh; }
+  h1 { margin:0 0 .45rem; font-size:1.65rem; line-height:1.25; letter-spacing:-.035em; overflow-wrap:anywhere; }
+  h2 { margin:0 0 .35rem; font-size:1.2rem; line-height:1.3; letter-spacing:-.02em; }
+  h3 { margin:0 0 .3rem; font-size:1rem; }
   button, input, select { font: inherit; }
+  button, input, select, a { -webkit-tap-highlight-color:transparent; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+  }
   button { cursor: pointer; }
   button:focus-visible, input:focus-visible, select:focus-visible {
     outline: 3px solid ${({ theme }) => theme.accentStrong}; outline-offset: 3px;
