@@ -40,7 +40,9 @@ export const makeTheme = (mode: ThemeMode, accent: Accent, prefersDark: boolean)
 
 export const GlobalStyle = createGlobalStyle`
   *, *::before, *::after { box-sizing: border-box; }
-  html { color-scheme: ${({ theme }) => theme.dark ? 'dark' : 'light'}; }
+  html { color-scheme: ${({ theme }) => theme.dark ? 'dark' : 'light'}; --nav-bottom:calc(72px + env(safe-area-inset-bottom,0px)); scroll-padding-bottom:calc(var(--nav-bottom) + var(--rest-space,0px) + 1rem); }
+  @media (min-width:1024px) { html { --nav-bottom:0px; } }
+  [hidden] { display:none !important; }
   body { margin: 0; min-width: 320px; background: ${({ theme }) => theme.background};
     color: ${({ theme }) => theme.text}; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
   #root { min-height: 100dvh; }
