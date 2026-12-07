@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -5,8 +6,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 const repository = process.env.GITHUB_REPOSITORY?.split('/')[1]
 const base = repository ? `/${repository}/` : '/'
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+const build = process.env.GITHUB_SHA?.slice(0, 7) ?? new Date().toISOString()
+
 export default defineConfig({
   base,
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(version),
+    'import.meta.env.VITE_APP_BUILD': JSON.stringify(build)
+  },
   plugins: [
     react(),
     VitePWA({
