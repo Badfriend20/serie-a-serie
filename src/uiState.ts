@@ -1,4 +1,4 @@
-type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts'
+type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted'
 
 const keyFor = (key: UiKey) => `serie-a-serie:ui:${key}`
 
@@ -31,3 +31,6 @@ export function readTimerEnabled(): boolean {
 export function readWeightUnit(): 'kg' | 'lb' {
   return readUiState('weightUnit') === 'lb' ? 'lb' : 'kg'
 }
+
+export const readHaptics = () => readUiState('haptics') === 'true'
+export const readCollapseCompleted = () => readUiState('collapseCompleted') === 'true'
