@@ -16,7 +16,7 @@ export type AppData = {
   mode: ThemeMode
   accent: Accent
 }
-export type BackupSettings = { timerEnabled: boolean; weightUnit: 'kg' | 'lb'; restAlerts: boolean }
+export type BackupSettings = { timerEnabled: boolean; weightUnit: 'kg' | 'lb'; restAlerts: boolean; haptics?: boolean; collapseCompleted?: boolean }
 export type ParsedBackup = { version: 1 | 2; data: AppData; settings: BackupSettings | null }
 
 export function createBackup(data: AppData, settings: BackupSettings) {
@@ -124,11 +124,15 @@ export function parseBackup(input: unknown): ParsedBackup {
   if (input.version === 2) {
     if (!isRecord(input.settings) || typeof input.settings.timerEnabled !== 'boolean' ||
         (input.settings.restAlerts !== undefined && typeof input.settings.restAlerts !== 'boolean') ||
+        (input.settings.haptics !== undefined && typeof input.settings.haptics !== 'boolean') ||
+        (input.settings.collapseCompleted !== undefined && typeof input.settings.collapseCompleted !== 'boolean') ||
         (input.settings.weightUnit !== 'kg' && input.settings.weightUnit !== 'lb')) {
       throw new Error('Las preferencias del respaldo son inválidas.')
     }
     settings = { timerEnabled: input.settings.timerEnabled, weightUnit: input.settings.weightUnit,
-      restAlerts: input.settings.restAlerts === true }
+      restAlerts: input.settings.restAlerts === true,
+      ...(typeof input.settings.haptics === 'boolean' ? {haptics:input.settings.haptics} : {}),
+      ...(typeof input.settings.collapseCompleted === 'boolean' ? {collapseCompleted:input.settings.collapseCompleted} : {}) }
   }
   const data = input.data
   if (!Array.isArray(data.exercises) || !Array.isArray(data.routines) || !isRecord(data.completed) ||

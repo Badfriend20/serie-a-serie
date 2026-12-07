@@ -40,11 +40,20 @@ export const makeTheme = (mode: ThemeMode, accent: Accent, prefersDark: boolean)
 
 export const GlobalStyle = createGlobalStyle`
   *, *::before, *::after { box-sizing: border-box; }
-  html { color-scheme: ${({ theme }) => theme.dark ? 'dark' : 'light'}; }
+  html { color-scheme: ${({ theme }) => theme.dark ? 'dark' : 'light'}; --nav-bottom:calc(72px + env(safe-area-inset-bottom,0px)); scroll-padding-bottom:calc(var(--nav-bottom) + var(--rest-space,0px) + 1rem); }
+  @media (min-width:1024px) { html { --nav-bottom:0px; } }
+  [hidden] { display:none !important; }
   body { margin: 0; min-width: 320px; background: ${({ theme }) => theme.background};
     color: ${({ theme }) => theme.text}; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
   #root { min-height: 100dvh; }
+  h1 { margin:0 0 .45rem; font-size:1.65rem; line-height:1.25; letter-spacing:-.035em; overflow-wrap:anywhere; }
+  h2 { margin:0 0 .35rem; font-size:1.2rem; line-height:1.3; letter-spacing:-.02em; }
+  h3 { margin:0 0 .3rem; font-size:1rem; }
   button, input, select { font: inherit; }
+  button, input, select, a { -webkit-tap-highlight-color:transparent; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+  }
   button { cursor: pointer; }
   button:focus-visible, input:focus-visible, select:focus-visible {
     outline: 3px solid ${({ theme }) => theme.accentStrong}; outline-offset: 3px;

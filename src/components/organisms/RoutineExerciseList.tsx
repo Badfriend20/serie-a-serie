@@ -3,6 +3,9 @@ import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { Routine } from '../../model'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_EXERCISES, MAX_NAME_LENGTH, MAX_SETS_PER_EXERCISE } from '../../config'
+import { useFeedback } from '../../useFeedback'
+import { FeedbackToast } from '../molecules/FeedbackToast'
+import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { RoutineEntrySettings } from '../molecules/RoutineEntrySettings'
@@ -24,6 +27,7 @@ const ExerciseRow = styled.div`
 `
 
 export function RoutineExerciseList({ routine }: { routine: Routine }) {
+  const confirm = useConfirm()
   const { id, entries, blocks = [] } = routine
   const exercises = useAppStore(state => state.exercises)
   const { addEntry, createExerciseInRoutine, setCount, moveEntry, removeEntry } = useAppStore.getState()
@@ -33,9 +37,10 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
   const [query, setQuery] = useState('')
   const [ordering, setOrdering] = useState(false)
   const [name, setName] = useState('')
-  const [feedback, setFeedback] = useState('')
+  const feedback = useFeedback()
   const full = entries.length >= MAX_ENTRIES_PER_ROUTINE
-  const filtered = exercises.filter(exercise => exercise.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  const normalize = (value:string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase()
+  const filtered = exercises.filter(exercise => normalize(exercise.name).includes(normalize(query.trim())))
   const exerciseName = (exerciseId: string) => exercises.find(exercise => exercise.id === exerciseId)?.name ?? 'Ejercicio eliminado'
   const append = (exerciseId?: string) => {
     if (full) return
@@ -45,13 +50,13 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
     else if (name.trim() && exercises.length < MAX_EXERCISES) createExerciseInRoutine(id, name)
     const current = useAppStore.getState().routines.find(item => item.id === id)
     if (current && current.entries.length > before) {
-      setFeedback(label + ' agregado.')
+      feedback.show(label + ' agregado.')
       if (!exerciseId) setName('')
     }
   }
   const submit = (event: FormEvent) => { event.preventDefault(); append() }
   return <EditorStack>
-    <EditorHeading><h2>Ejercicios</h2><Button variant="primary" disabled={full} onClick={() => { setAdding(value => !value); setFeedback('') }} aria-expanded={adding}>+ Agregar ejercicio</Button></EditorHeading>
+    <EditorHeading><h2>Ejercicios</h2><Button variant="primary" disabled={full} onClick={() => { setAdding(value => !value) }} aria-expanded={adding}>+ Agregar ejercicio</Button></EditorHeading>
     {adding && <EditorPanel>
       <EditorHeading><h3>Agregar a la rutina</h3><Button variant="quiet" size="small" onClick={() => setAdding(false)}>Cerrar</Button></EditorHeading>
       <EditorActions>
@@ -69,11 +74,12 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
         <EditorField>Nombre del ejercicio<TextField value={name} maxLength={MAX_NAME_LENGTH} placeholder="Ej. Press de pecho" onChange={event => setName(event.target.value)} /></EditorField>
         <Button variant="primary" type="submit" disabled={full || !name.trim() || exercises.length >= MAX_EXERCISES}>Crear y agregar</Button>
       </Form>}
-      <EditorNote role="status">{feedback || 'Cada ejercicio nuevo comienza con 3 series.'}</EditorNote>
+      <EditorNote role="status">Cada ejercicio nuevo comienza con 3 series.</EditorNote>
     </EditorPanel>}
     {!entries.length && <EditorPanel><h3>Tu rutina está vacía</h3><EditorNote>Agrega ejercicios del catálogo o crea uno nuevo. Después podrás ajustar sus series y descansos.</EditorNote>
       {!adding && <Button variant="primary" onClick={() => setAdding(true)}>Agregar primer ejercicio</Button>}</EditorPanel>}
     {entries.length > 0 && <EditorHeading><EditorNote>{ordering ? 'Usa las flechas para cambiar el orden individual.' : 'Toca un ejercicio para modificar sus series, notas y descanso.'}</EditorNote><Button size="small" onClick={() => { setOrdering(value => !value); setExpanded(null) }} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>}
+    <FeedbackToast message={feedback.message}/>
     {entries.length > 0 && <EditorPanel>{entries.map((entry, index) => {
       const open = expanded === entry.id
       const label = exerciseName(entry.exerciseId)
@@ -105,8 +111,8 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
           <EditorActions>
             <Button size="small" disabled={index === 0} onClick={() => moveEntry(id, entry.id, -1)}>↑ Subir</Button>
             <Button size="small" disabled={index === entries.length - 1} onClick={() => moveEntry(id, entry.id, 1)}>↓ Bajar</Button>
-            <Button size="small" variant="danger" onClick={() => {
-              if (window.confirm('¿Quitar «' + label + '» de esta rutina? Se eliminarán sus series registradas y su peso de esta rutina.')) {
+            <Button size="small" variant="danger" onClick={async () => {
+              if (await confirm({title:'Quitar ejercicio',message:'Se eliminarán las series registradas y el peso de «'+label+'» en esta rutina.',action:'Quitar',danger:true})) {
                 removeEntry(id, entry.id); setExpanded(null)
               }
             }}>Quitar ejercicio</Button>

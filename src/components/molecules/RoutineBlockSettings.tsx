@@ -3,6 +3,7 @@ import styled from 'styled-components'
 import { DEFAULT_REST_SECONDS, MAX_NAME_LENGTH, MIN_REST_SECONDS, MAX_REST_SECONDS } from '../../config'
 import type { RoutineBlock, BlockRestMode } from '../../model'
 import { useAppStore } from '../../store'
+import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 
@@ -17,6 +18,7 @@ const Select = styled.select`
 `
 
 export function RoutineBlockSettings({ routineId, block }: { routineId: string; block: RoutineBlock }) {
+  const confirm = useConfirm()
   const updateBlock = useAppStore(state => state.updateBlock)
   const removeBlock = useAppStore(state => state.removeBlock)
   const [name, setName] = useState(block.name)
@@ -47,8 +49,8 @@ export function RoutineBlockSettings({ routineId, block }: { routineId: string; 
         }} />
     </Field>}
     <Field as="div">{block.entryIds.length} ejercicios · {block.entryIds.length < 2 ? 'Asigna al menos dos para activar el bloque.' : 'Alterna las series de sus integrantes.'}</Field>
-    <Button size="small" variant="danger" onClick={() => {
-      if (window.confirm('¿Eliminar el bloque? Los ejercicios, series y pesos se conservarán.')) removeBlock(routineId, block.id)
+    <Button size="small" variant="danger" onClick={async () => {
+      if (await confirm({title:'Eliminar bloque',message:'Los ejercicios, series y pesos se conservarán.',action:'Desagrupar'})) removeBlock(routineId, block.id)
     }}>Desagrupar y eliminar bloque</Button>
   </Panel>
 }

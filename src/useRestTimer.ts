@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { TIMER_ALERT_GRACE_MS, TIMER_FINISHED_DISPLAY_MS, TIMER_TICK_MS } from './config'
 import { readTimerEnabled, readUiState, saveUiState } from './uiState'
+import { emptyTimer, restoreTimer, remainingTime, startTimer, pauseTimer, resumeTimer, adjustTimer, type TimerState } from './restTimerState'
 import { armRestChime, clearRestNotification, playRestChime, showRestNotification } from './restAlerts'
-
-type TimerState = { routineId: string; enabled: boolean; endsAt: number | null }
 
 const initialState = (routineId: string): TimerState => {
   const enabled = readTimerEnabled()
-  try {
-    const saved = JSON.parse(readUiState('timer') ?? 'null') as Partial<TimerState> | null
-    if (saved?.routineId === routineId && typeof saved.enabled === 'boolean' &&
-        (saved.endsAt === null || (typeof saved.endsAt === 'number' && Number.isFinite(saved.endsAt)))) {
-      return { routineId, enabled,
-        endsAt: enabled && saved.endsAt && saved.endsAt > Date.now() - TIMER_FINISHED_DISPLAY_MS ? saved.endsAt : null }
-    }
-    return { routineId, enabled, endsAt: null }
-  } catch { /* Ignore an invalid saved countdown. */ }
-  return { routineId, enabled, endsAt: null }
+  try { return restoreTimer(JSON.parse(readUiState('timer') ?? 'null'), routineId, enabled, Date.now()) }
+  catch { return emptyTimer(routineId, enabled) }
 }
 
 export function useRestTimer(routineId: string) {
@@ -26,7 +17,7 @@ export function useRestTimer(routineId: string) {
     'Notification' in window && Notification.permission === 'granted')
   const [alertMessage, setAlertMessage] = useState('')
   const alertedAt = useRef(timer.endsAt !== null && timer.endsAt <= Date.now() ? timer.endsAt : null)
-  const remaining = timer.endsAt === null ? null : Math.max(0, Math.ceil((timer.endsAt - now) / 1000))
+  const remaining = remainingTime(timer, now)
   const update = (next: TimerState) => {
     setTimer(next)
     saveUiState('timer', JSON.stringify(next))
@@ -50,12 +41,23 @@ export function useRestTimer(routineId: string) {
   }, [remaining, timer.endsAt, alertsEnabled])
   useEffect(() => {
     if (remaining !== 0 || timer.endsAt === null) return
-    const timeout = window.setTimeout(() => update({ ...timer, endsAt: null }), TIMER_FINISHED_DISPLAY_MS)
+    const timeout = window.setTimeout(() => update(emptyTimer(routineId, timer.enabled)), TIMER_FINISHED_DISPLAY_MS)
     return () => window.clearTimeout(timeout)
   }, [remaining, timer])
   return {
     enabled: timer.enabled,
     remaining,
+    paused: timer.pausedSeconds !== null,
+    duration: timer.duration,
+    pauseResume: () => {
+      const current = Date.now(); setNow(current)
+      if (timer.pausedSeconds !== null) { armRestChime(); update(resumeTimer(timer, current)) }
+      else { void clearRestNotification(); update(pauseTimer(timer, current)) }
+    },
+    adjust: (delta: number) => {
+      const current = Date.now(); setNow(current)
+      update(adjustTimer(timer, delta, current))
+    },
     alertsEnabled,
     alertMessage,
     alertsAvailable: 'Notification' in window && 'serviceWorker' in navigator,
@@ -86,7 +88,7 @@ export function useRestTimer(routineId: string) {
       void clearRestNotification()
       if (enabled) armRestChime()
       saveUiState('timerEnabled', String(enabled))
-      update({ routineId, enabled, endsAt: null })
+      update(emptyTimer(routineId, enabled))
     },
     start: (seconds: number) => {
       void clearRestNotification()
@@ -94,11 +96,11 @@ export function useRestTimer(routineId: string) {
       armRestChime()
       const current = Date.now()
       setNow(current)
-      update({ routineId, enabled: true, endsAt: current + seconds * 1000 })
+      update(startTimer(emptyTimer(routineId, true), seconds, current))
     },
     stop: () => {
       void clearRestNotification()
-      if (timer.endsAt !== null) update({ ...timer, endsAt: null })
+      if (timer.endsAt !== null || timer.pausedSeconds !== null) update(emptyTimer(routineId, timer.enabled))
     }
   }
 }

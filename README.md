@@ -79,3 +79,15 @@ Para validar el flujo, sirve dos builds consecutivos en el mismo origen con `npm
 ## Editor de rutinas
 
 Mis rutinas muestra un resumen por tarjeta y abre un editor independiente al tocarla. El editor tiene tres secciones: Ejercicios (filas plegables, agregar del catálogo o crear, series, notas, descanso y orden), Bloques (selección de integrantes, descanso, modalidad y orden agrupado) y Configuración (nombre y eliminación). Los cambios de ejercicios se guardan al editar; crear o editar un bloque y renombrar una rutina requieren guardar explícitamente. Los ejercicios de otros bloques se liberan editando el bloque actual. Desagrupar no elimina ejercicios ni registros. No cambia el esquema de respaldo JSON ni las rutinas existentes.
+
+## Experiencia de entrenamiento
+
+La navegación inferior móvil conserva las cuatro secciones con iconos y etiquetas completas; en escritorio se convierte en navegación lateral. El selector de rutina es desplegable y recuerda la selección; cada tarjeta muestra estados de avance, tres series por fila y peso con su conversión. Las sugerencias no obligan a seguir un orden. Los bloques muestran rondas completadas y pendientes incluso con cantidades distintas de series. El minirreproductor de descanso se mantiene visible al navegar entre secciones; permite pausar, reanudar, omitir y modificar el descanso activo en pasos de 15 s (máximo 600 s), sin cambiar los tiempos configurados. El contador pausado o en ejecución se recupera al recargar la rutina activa. Como antes, Android puede suspender la ejecución en segundo plano. Ajustes permite activar vibración (si el dispositivo la admite) y plegar ejercicios completados; ambas opciones se guardan en el respaldo JSON v2 como preferencias opcionales, sin invalidar respaldos anteriores. El buscador se mantiene exclusivamente en Rutinas → Ejercicios → Agregar ejercicio, e ignora acentos y mayúsculas. Las confirmaciones usan un diálogo accesible con foco inicial en Cancelar. No se incorporan historial, duplicación de rutinas ni otras funcionalidades ajenas al lote.
+
+### Validación visual manual
+
+- Móvil de 320–420 px, temas claro y oscuro y cada acento: navegación con textos completos, tres series por fila, botones y modales accesibles.
+- Escritorio: navegación lateral y panel de descanso sin solapamientos.
+- Rutina individual y por bloques: marcar fuera de orden, rondas de distinta longitud, plegar y reabrir ejercicios, celebración al 100 %.
+- Descanso: pausar, recargar, reanudar, ajustar ±15 s, cambiar de sección y omitir. Verificar avisos cuando Android permita ejecución.
+- Respaldo: importar archivo anterior y exportar/importar con nuevas preferencias, conservando series, pesos y rutinas.

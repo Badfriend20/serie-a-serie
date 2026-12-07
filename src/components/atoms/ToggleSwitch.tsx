@@ -1,12 +1,12 @@
 import styled from 'styled-components'
 
 const Control = styled.button`
-  display:inline-flex; align-items:center; gap:.15rem; min-height:40px; padding:2px;
+  display:inline-flex; align-items:center; gap:.15rem; min-height:44px; padding:2px;
   border:1px solid ${({ theme }) => theme.border}; border-radius:${({ theme }) => theme.radius.sm};
   background:${({ theme }) => theme.surface}; color:${({ theme }) => theme.text}; font-size:.8rem; font-weight:750;
 `
 const Half = styled.span<{ $selected: boolean }>`
-  display:grid; place-items:center; min-width:30px; min-height:32px; padding:.2rem .3rem; border-radius:7px;
+  display:grid; place-items:center; min-width:30px; min-height:36px; padding:.2rem .3rem; border-radius:7px;
   background:${({ theme, $selected }) => $selected ? theme.accent : theme.elevated};
   color:${({ theme, $selected }) => $selected ? theme.onAccent : theme.muted};
   transition:background .15s ease, color .15s ease;

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ThemeProvider } from 'styled-components'
 import { useAppStore } from './store'
 import { makeTheme, GlobalStyle } from './theme'
+import { ConfirmProvider } from './components/atoms/ConfirmDialog'
 import { AppShell } from './components/layout/AppShell'
 
 function App() {
@@ -19,7 +20,7 @@ function App() {
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.background)
   }, [theme.background])
-  return <ThemeProvider theme={theme}><GlobalStyle /><AppShell /></ThemeProvider>
+  return <ThemeProvider theme={theme}><GlobalStyle /><ConfirmProvider><AppShell /></ConfirmProvider></ThemeProvider>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

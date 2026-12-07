@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { Routine } from '../../model'
+import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { MAX_NAME_LENGTH } from '../../config'
@@ -28,6 +29,7 @@ const Tab = styled.button<{ $active: boolean }>`
 const Form = styled.form`display:grid; gap:.65rem;`
 
 function RoutineSettings({ routine, onBack }: { routine: Routine; onBack: () => void }) {
+  const confirm = useConfirm()
   const { renameRoutine, removeRoutine } = useAppStore.getState()
   const [name, setName] = useState(routine.name)
   const [saved, setSaved] = useState(false)
@@ -45,8 +47,8 @@ function RoutineSettings({ routine, onBack }: { routine: Routine; onBack: () => 
       </Form>
     </EditorPanel>
     <EditorPanel><h3>Eliminar rutina</h3><EditorNote>Se eliminarán sus ejercicios registrados, series, bloques y pesos. El catálogo de ejercicios y las otras rutinas no se modificarán.</EditorNote>
-      <EditorActions><Button variant="danger" onClick={() => {
-        if (window.confirm('¿Eliminar «' + routine.name + '» y todos sus registros? Esta acción no se puede deshacer.')) {
+      <EditorActions><Button variant="danger" onClick={async () => {
+        if (await confirm({title:'Eliminar rutina',message:'Se eliminará «'+routine.name+'» y todos sus registros. Esta acción no se puede deshacer.',action:'Eliminar',danger:true})) {
           removeRoutine(routine.id); onBack()
         }
       }}>Eliminar esta rutina</Button></EditorActions>
