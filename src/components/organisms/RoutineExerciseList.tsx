@@ -3,6 +3,9 @@ import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { Routine } from '../../model'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_EXERCISES, MAX_NAME_LENGTH, MAX_SETS_PER_EXERCISE } from '../../config'
+import { Collapse, MotionPanel } from '../atoms/MotionPanel'
+import { useReorderMotion } from '../../useReorderMotion'
+import { motion } from '../../motion'
 import { useFeedback } from '../../useFeedback'
 import { FeedbackToast } from '../molecules/FeedbackToast'
 import { useConfirm } from '../atoms/ConfirmDialog'
@@ -23,11 +26,12 @@ const OrderButtons = styled.div`display:flex; flex:none; gap:.25rem; button { mi
 const Controls = styled.div`display:flex; flex-wrap:wrap; justify-content:space-between; gap:.65rem; align-items:center;`
 const ExerciseRow = styled.div`
   display:grid; gap:.65rem; min-width:0;
-  & + & { border-top:1px solid ${({ theme }) => theme.border}; padding-top:.65rem; }
+  transition:border-color ${motion.fast}ms ease; & + & { border-top:1px solid ${({ theme }) => theme.border}; padding-top:.65rem; }
 `
 
 export function RoutineExerciseList({ routine }: { routine: Routine }) {
   const confirm = useConfirm()
+  const reorder = useReorderMotion()
   const { id, entries, blocks = [] } = routine
   const exercises = useAppStore(state => state.exercises)
   const { addEntry, createExerciseInRoutine, setCount, moveEntry, removeEntry } = useAppStore.getState()
@@ -57,13 +61,13 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
   const submit = (event: FormEvent) => { event.preventDefault(); append() }
   return <EditorStack>
     <EditorHeading><h2>Ejercicios</h2><Button variant="primary" disabled={full} onClick={() => { setAdding(value => !value) }} aria-expanded={adding}>+ Agregar ejercicio</Button></EditorHeading>
-    {adding && <EditorPanel>
+    <Collapse open={adding}><EditorPanel>
       <EditorHeading><h3>Agregar a la rutina</h3><Button variant="quiet" size="small" onClick={() => setAdding(false)}>Cerrar</Button></EditorHeading>
       <EditorActions>
         <Button size="small" variant={source === 'catalog' ? 'primary' : 'secondary'} aria-pressed={source === 'catalog'} onClick={() => setSource('catalog')}>Del catálogo</Button>
         <Button size="small" variant={source === 'new' ? 'primary' : 'secondary'} aria-pressed={source === 'new'} onClick={() => setSource('new')}>Crear nuevo</Button>
       </EditorActions>
-      {source === 'catalog' ? <>
+      <MotionPanel key={source}>{source === 'catalog' ? <>
         <EditorField>Buscar en el catálogo<TextField type="search" value={query} placeholder="Ej. Remo" onChange={event => setQuery(event.target.value)} /></EditorField>
         <Results aria-label="Ejercicios del catálogo">{filtered.map(exercise => <Result key={exercise.id}>
           <EditorRowBody><strong>{exercise.name}</strong></EditorRowBody>
@@ -73,18 +77,18 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
       </> : <Form onSubmit={submit}>
         <EditorField>Nombre del ejercicio<TextField value={name} maxLength={MAX_NAME_LENGTH} placeholder="Ej. Press de pecho" onChange={event => setName(event.target.value)} /></EditorField>
         <Button variant="primary" type="submit" disabled={full || !name.trim() || exercises.length >= MAX_EXERCISES}>Crear y agregar</Button>
-      </Form>}
+      </Form>}</MotionPanel>
       <EditorNote role="status">Cada ejercicio nuevo comienza con 3 series.</EditorNote>
-    </EditorPanel>}
+    </EditorPanel></Collapse>
     {!entries.length && <EditorPanel><h3>Tu rutina está vacía</h3><EditorNote>Agrega ejercicios del catálogo o crea uno nuevo. Después podrás ajustar sus series y descansos.</EditorNote>
       {!adding && <Button variant="primary" onClick={() => setAdding(true)}>Agregar primer ejercicio</Button>}</EditorPanel>}
     {entries.length > 0 && <EditorHeading><EditorNote>{ordering ? 'Usa las flechas para cambiar el orden individual.' : 'Toca un ejercicio para modificar sus series, notas y descanso.'}</EditorNote><Button size="small" onClick={() => { setOrdering(value => !value); setExpanded(null) }} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>}
     <FeedbackToast message={feedback.message}/>
-    {entries.length > 0 && <EditorPanel>{entries.map((entry, index) => {
+    {entries.length > 0 && <EditorPanel ref={reorder.ref}>{entries.map((entry, index) => {
       const open = expanded === entry.id
       const label = exerciseName(entry.exerciseId)
       const block = blocks.find(item => item.entryIds.includes(entry.id))
-      return <ExerciseRow key={entry.id}>
+      return <ExerciseRow key={entry.id} data-motion-row={entry.id}>
         <Controls>
         <EditorDisclosure disabled={ordering} aria-expanded={open} aria-controls={open ? 'entry-edit-' + entry.id : undefined} onClick={() => setExpanded(open ? null : entry.id)}>
           <EditorIndex>{index + 1}</EditorIndex>
@@ -94,11 +98,11 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
           </EditorRowBody>{!ordering && <span aria-hidden="true">{open ? '⌃' : '⌄'}</span>}
         </EditorDisclosure>
         {ordering && <OrderButtons>
-          <Button size="small" disabled={index === 0} aria-label={'Subir ' + label} onClick={() => moveEntry(id, entry.id, -1)}>↑</Button>
-          <Button size="small" disabled={index === entries.length - 1} aria-label={'Bajar ' + label} onClick={() => moveEntry(id, entry.id, 1)}>↓</Button>
+          <Button size="small" disabled={index === 0} aria-label={'Subir ' + label} onClick={() => reorder.move(()=>moveEntry(id, entry.id, -1))}>↑</Button>
+          <Button size="small" disabled={index === entries.length - 1} aria-label={'Bajar ' + label} onClick={() => reorder.move(()=>moveEntry(id, entry.id, 1))}>↓</Button>
         </OrderButtons>}
         </Controls>
-        {open && <EditorStack id={'entry-edit-' + entry.id}>
+        <Collapse open={open} id={'entry-edit-' + entry.id}><EditorStack>
           <EditorDivider />
           <Controls><strong>Series</strong><Stepper>
             <Button size="small" aria-label={'Quitar una serie de ' + label} disabled={entry.sets <= 1} onClick={() => setCount(id, entry.id, entry.sets - 1)}>−</Button>
@@ -109,15 +113,15 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
           <EditorDivider />
           <EditorNote>Posición {index + 1} de {entries.length} en el entrenamiento individual.</EditorNote>
           <EditorActions>
-            <Button size="small" disabled={index === 0} onClick={() => moveEntry(id, entry.id, -1)}>↑ Subir</Button>
-            <Button size="small" disabled={index === entries.length - 1} onClick={() => moveEntry(id, entry.id, 1)}>↓ Bajar</Button>
+            <Button size="small" disabled={index === 0} onClick={() => reorder.move(()=>moveEntry(id, entry.id, -1))}>↑ Subir</Button>
+            <Button size="small" disabled={index === entries.length - 1} onClick={() => reorder.move(()=>moveEntry(id, entry.id, 1))}>↓ Bajar</Button>
             <Button size="small" variant="danger" onClick={async () => {
               if (await confirm({title:'Quitar ejercicio',message:'Se eliminarán las series registradas y el peso de «'+label+'» en esta rutina.',action:'Quitar',danger:true})) {
                 removeEntry(id, entry.id); setExpanded(null)
               }
             }}>Quitar ejercicio</Button>
           </EditorActions>
-        </EditorStack>}
+        </EditorStack></Collapse>
       </ExerciseRow>
     })}</EditorPanel>}
   </EditorStack>
