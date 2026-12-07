@@ -3,6 +3,7 @@ import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import { getTrainingGroups, type Routine, type RoutineBlock, type BlockRestMode } from '../../model'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_NAME_LENGTH, MAX_REST_SECONDS, MIN_REST_SECONDS } from '../../config'
+import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { EditorStack, EditorNote, EditorActions, EditorHeading, EditorPanel, EditorField, EditorSelect,
@@ -80,6 +81,7 @@ function BlockForm({ routine, block, onClose }: { routine: Routine; block?: Rout
 }
 
 export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
+  const confirm = useConfirm()
   const exercises = useAppStore(state => state.exercises)
   const { setGrouped, removeBlock, moveGroup } = useAppStore.getState()
   const [editing, setEditing] = useState<string | null>(null)
@@ -119,8 +121,8 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
           <EditorRowBody><strong>{nameFor(entry.exerciseId)}</strong><EditorNote>{entry.sets} series</EditorNote></EditorRowBody></EditorRow>)}
         <EditorActions>
           <Button size="small" onClick={() => setEditing(block.id)}>Editar bloque</Button>
-          <Button size="small" variant="danger" onClick={() => {
-            if (window.confirm('¿Desagrupar «' + block.name + '»? Los ejercicios, pesos y series se conservarán.')) removeBlock(routine.id, block.id)
+          <Button size="small" variant="danger" onClick={async () => {
+            if (await confirm({title:'Desagrupar bloque',message:'Los ejercicios, pesos y series de «'+block.name+'» se conservarán.',action:'Desagrupar'})) removeBlock(routine.id, block.id)
           }}>Desagrupar</Button>
         </EditorActions>
       </EditorPanel>
