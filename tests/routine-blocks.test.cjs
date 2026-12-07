@@ -13,7 +13,7 @@ function load(name) {
   new Function('require', 'module', 'exports', outputText)(name => load(name.replace('./', '')), module, module.exports)
   return module.exports
 }
-const { getTrainingGroups, getRestAfterSet, getRoutineProgress, parseBackup, createBackup, pruneBlocks } = load('model')
+const { getTrainingGroups, getRestAfterSet, getRoutineProgress, parseBackup, createBackup, pruneBlocks, saveRoutineBlock } = load('model')
 const a = { id: 'a', exerciseId: 'A', sets: 3, restSeconds: 120 }
 const b = { id: 'b', exerciseId: 'B', sets: 2 }
 const c = { id: 'c', exerciseId: 'C', sets: 2 }
@@ -45,4 +45,31 @@ test('backup round trip and legacy backups preserve marks, weights and optional 
   const { blocks, grouped, ...legacyRoutine } = routine
   assert.deepEqual(parseBackup(createBackup({ ...data, routines: [legacyRoutine] }, settings)).data.routines, [legacyRoutine])
   assert.throws(() => parseBackup(createBackup({ ...data, routines: [{ ...routine, blocks: [{ ...routine.blocks[0], entryIds: ['a','a'] }] }] }, settings)))
+})
+
+test('visual editor creates a block atomically, preserves individual order and existing entries', () => {
+  const base = { ...routine, blocks: [], grouped: false }
+  const next = saveRoutineBlock(base, 'new', { name: '  Pecho y espalda ', entryIds: ['b','a'], restMode: 'round', restSeconds: 90 })
+  assert.equal(next.entries, base.entries)
+  assert.equal(next.grouped, false)
+  assert.deepEqual(next.blocks, [{ id:'new', name:'Pecho y espalda', entryIds:['a','b'], restMode:'round', restSeconds:90 }])
+  assert.deepEqual(getTrainingGroups(next, true).map(group => group.entries.map(entry => entry.id)), [['a','b'],['c']])
+})
+test('visual editor rejects invalid or conflicting membership without partial writes', () => {
+  const draft = { name:'New', entryIds:['a','c'], restMode:'round' }
+  assert.equal(saveRoutineBlock(routine, 'new', draft), routine)
+  const base = { ...routine, blocks: [] }
+  for (const entryIds of [['a'], ['a','a'], ['a','missing']]) {
+    assert.equal(saveRoutineBlock(base, 'new', { ...draft, entryIds }), base)
+  }
+  assert.equal(saveRoutineBlock(base, 'new', { ...draft, restSeconds: 0 }), base)
+})
+test('editing membership keeps the block ID, permits incomplete existing blocks and retains entry IDs', () => {
+  const next = saveRoutineBlock(routine, 'g', { name:'Edited', entryIds:['b','c'], restMode:'each' })
+  assert.equal(next.entries, routine.entries)
+  assert.equal(next.blocks[0].id, 'g')
+  assert.deepEqual(next.blocks[0].entryIds, ['c','b'])
+  const incomplete = saveRoutineBlock(next, 'g', { name:'Edited', entryIds:['b'], restMode:'none' })
+  assert.equal(getRestAfterSet(incomplete, b, 0, { b:[true] }), 90)
+  assert.deepEqual(incomplete.entries, routine.entries)
 })
