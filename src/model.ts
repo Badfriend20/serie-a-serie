@@ -65,6 +65,25 @@ export function pruneBlocks(routine: Routine): Routine {
   })) }
 }
 
+// Editing a block never changes entry identity, individual order or training records.
+export function saveRoutineBlock(routine: Routine, blockId: string, draft: Omit<RoutineBlock, 'id'>): Routine {
+  const blocks = routine.blocks ?? []
+  const existing = blocks.find(block => block.id === blockId)
+  const name = draft.name.trim()
+  const selected = new Set(draft.entryIds)
+  const occupied = new Set(blocks.filter(block => block.id !== blockId).flatMap(block => block.entryIds))
+  if (!blockId || !name || name.length > MAX_NAME_LENGTH ||
+      (!existing && (blocks.length >= MAX_ENTRIES_PER_ROUTINE || selected.size < 2)) ||
+      selected.size !== draft.entryIds.length ||
+      draft.entryIds.some(entryId => occupied.has(entryId) || !routine.entries.some(entry => entry.id === entryId)) ||
+      !['round', 'each', 'none'].includes(draft.restMode) ||
+      (draft.restSeconds !== undefined && (!Number.isInteger(draft.restSeconds) ||
+        draft.restSeconds < MIN_REST_SECONDS || draft.restSeconds > MAX_REST_SECONDS))) return routine
+  const next: RoutineBlock = { id: blockId, name, entryIds: routine.entries.filter(entry => selected.has(entry.id)).map(entry => entry.id),
+    restMode: draft.restMode, ...(draft.restSeconds === undefined ? {} : { restSeconds: draft.restSeconds }) }
+  return { ...routine, blocks: existing ? blocks.map(block => block.id === blockId ? next : block) : [...blocks, next] }
+}
+
 // Completion is derived from the same marks used in individual mode.
 // Unequal set counts are allowed: only members with that round participate.
 export function isRoundComplete(entries: RoutineEntry[], completed: AppData['completed'], index: number) {
