@@ -1,13 +1,17 @@
 import styled from 'styled-components'
+import { motion } from '../../motion'
 
-const Track = styled.progress`
-  appearance: none; display: block; width: 100%; height: 7px; border: 0;
-  border-radius: 999px; overflow: hidden; background: ${({ theme }) => theme.elevated};
-  &::-webkit-progress-bar { background: ${({ theme }) => theme.elevated}; border-radius: 999px; }
-  &::-webkit-progress-value { background: ${({ theme }) => theme.success}; border-radius: 999px; transition:width .22s ease; }
-  &::-moz-progress-bar { background: ${({ theme }) => theme.success}; border-radius: 999px; }
+const Track = styled.div`
+  display:block; width:100%; height:7px; border:0; border-radius:999px; overflow:hidden;
+  background:${({theme})=>theme.elevated};
 `
-
-export function ProgressBar({ value, label }: { value: number; label: string }) {
-  return <Track value={value} max={100} aria-label={label} />
+const Fill = styled.div<{ $value:number }>`
+  height:100%; width:${({$value})=>$value}%; background:${({theme})=>theme.success};
+  border-radius:999px; transition:width ${motion.layout}ms ${motion.ease};
+`
+export function ProgressBar({value,label}:{value:number;label:string}) {
+  const progress=Number.isFinite(value)?Math.max(0,Math.min(100,value)):0
+  return <Track role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label={label}>
+    <Fill $value={progress}/>
+  </Track>
 }
