@@ -2,6 +2,8 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../store'
 import { createBackup, parseBackup, prepareImport, type Accent, type ParsedBackup, type ThemeMode } from '../model'
+import { PwaUpdateSettings } from '../components/organisms/PwaUpdateSettings'
+import type { PwaUpdates } from '../usePwaUpdates'
 import { Button } from '../components/atoms/Button'
 import { Surface } from '../components/atoms/Surface'
 import { MAX_BACKUP_BYTES } from '../config'
@@ -16,7 +18,7 @@ const Choice = styled.label`display:flex; align-items:center; gap:${({ theme }) 
 const modeNames: Record<ThemeMode, string> = { system: 'Sistema', light: 'Claro', dark: 'Oscuro' }
 const accentNames: Record<Accent, string> = { coral: 'Coral', mint: 'Menta', violet: 'Violeta' }
 
-export function SettingsPage() {
+export function SettingsPage({ updates }: { updates: PwaUpdates }) {
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState<{ name: string; backup: ParsedBackup } | null>(null)
   const [keepCurrent, setKeepCurrent] = useState(false)
@@ -87,6 +89,7 @@ export function SettingsPage() {
         <Group>{([['coral', 'Coral'], ['mint', 'Menta'], ['violet', 'Violeta']] as [Accent, string][]).map(([value, label]) =>
           <Button key={value} variant={accent === value ? 'primary' : 'secondary'} aria-pressed={accent === value} onClick={() => setAccent(value)}>{label}</Button>)}</Group>
       </Surface>
+      <PwaUpdateSettings updates={updates} />
       <Surface><h2>Tus datos</h2>
         <Note>Se guardan en este navegador y dispositivo. La liga comparte la aplicación, no tus rutinas. Si borras los datos del navegador, perderás tus marcas salvo que tengas un respaldo.</Note>
         <Group><Button onClick={download}>Exportar respaldo</Button><Button onClick={() => fileRef.current?.click()}>Importar respaldo</Button></Group>

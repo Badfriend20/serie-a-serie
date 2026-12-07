@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import styled from 'styled-components'
-import { useRegisterSW } from 'virtual:pwa-register/react'
+import { usePwaUpdates } from '../../usePwaUpdates'
 import { Button } from '../atoms/Button'
 import { RoutinesPage } from '../../pages/RoutinesPage'
 import { TrainingPage } from '../../pages/TrainingPage'
@@ -22,15 +22,10 @@ export function AppShell() {
     const saved = readUiState('page')
     return saved === 'routines' || saved === 'exercises' || saved === 'settings' ? saved : 'training'
   })
-  const updateRequested = useRef(false)
-  const [updateReady, setUpdateReady] = useState(false)
-  const { needRefresh: [needRefresh, setNeedRefresh], offlineReady: [offlineReady, setOfflineReady], updateServiceWorker } = useRegisterSW({
-    onNeedReload: () => {
-      if (updateRequested.current) window.location.reload()
-      else setUpdateReady(true)
-    }
-  })
-  const hasUpdate = needRefresh || updateReady
+  const updates = usePwaUpdates()
+  const [dismissed, setDismissed] = useState(false)
+  const { hasUpdate, offlineReady, isBusy, status, message } = updates
+  const showUpdate = hasUpdate && !dismissed
   return (
     <Frame>
       <Header><Logo aria-hidden="true">✓</Logo><Brand>Serie a serie</Brand></Header>
@@ -41,20 +36,14 @@ export function AppShell() {
             setPage(value)
           }}>{label}</Tab>)}
       </Nav>
-      <main>{page === 'training' ? <TrainingPage /> : page === 'routines' ? <RoutinesPage /> : page === 'exercises' ? <ExercisesPage /> : <SettingsPage />}</main>
-      {(hasUpdate || offlineReady) && <Toast role="status">
-        <span>{hasUpdate ? 'Hay una versión nueva disponible.' : 'Lista para usar sin conexión.'}</span>
-        <Button size="small" variant="primary" onClick={() => {
-          if (updateReady) window.location.reload()
-          else if (needRefresh) {
-            updateRequested.current = true
-            void updateServiceWorker(true)
-          } else setOfflineReady(false)
-        }}>{hasUpdate ? 'Actualizar' : 'Entendido'}</Button>
-        {hasUpdate && <Button size="small" variant="quiet" aria-label="Cerrar aviso" onClick={() => {
-          setNeedRefresh(false)
-          setUpdateReady(false)
-        }}>×</Button>}
+      <main>{page === 'training' ? <TrainingPage /> : page === 'routines' ? <RoutinesPage /> : page === 'exercises' ? <ExercisesPage /> : <SettingsPage updates={updates} />}</main>
+      {(showUpdate || (!hasUpdate && offlineReady)) && <Toast role="status">
+        <span>{showUpdate ? status === 'error' ? message : 'Hay una versión nueva disponible.' : 'Lista para usar sin conexión.'}</span>
+        <Button size="small" variant="primary" disabled={isBusy} onClick={() => {
+          if (showUpdate) void updates.apply()
+          else updates.dismissOffline()
+        }}>{showUpdate ? status === 'applying' ? 'Actualizando…' : 'Actualizar' : 'Entendido'}</Button>
+        {showUpdate && <Button size="small" variant="quiet" disabled={isBusy} aria-label="Cerrar aviso" onClick={() => setDismissed(true)}>×</Button>}
       </Toast>}
     </Frame>
   )
