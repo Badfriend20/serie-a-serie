@@ -5,7 +5,7 @@ import { fadeIn, motion, prefersReducedMotion } from '../../motion'
 // Opacity only: no transformed containing block for sticky headers or fixed descendants.
 export const MotionPanel = styled.div`
   min-width:0;
-  &:not([hidden]) { animation:${fadeIn} ${motion.normal}ms ${motion.ease} both; }
+  &:not([hidden]) { animation:${fadeIn} ${motion.normal}ms ${motion.ease}; }
 `
 const Shell = styled.div`min-width:0;`
 const Content = styled.div`min-width:0; display:flow-root;`
@@ -23,7 +23,7 @@ export function Collapse({open,children,id,className}:{open:boolean;children:Rea
     const from=active.current?node.getBoundingClientRect().height:open?0:node.getBoundingClientRect().height
     active.current?.cancel();active.current=null
     node.style.removeProperty('overflow')
-    if(open)setRetained(true)
+    if(open){node.hidden=false;setRetained(true)}
     if(prefersReducedMotion()||typeof node.animate!=='function'){
       if(!open)setRetained(false)
       return
