@@ -12,8 +12,11 @@ export function usePwaUpdates() {
   const [message, setMessage] = useState('')
   const busy = useRef(false)
   const supported = import.meta.env.PROD && 'serviceWorker' in navigator
-  const { needRefresh: [needRefresh], offlineReady: [offlineReady, setOfflineReady] } = useRegisterSW({
-    onRegisteredSW: (_url, reg) => setRegistration(reg),
+  const { needRefresh: [needRefresh, setNeedRefresh], offlineReady: [offlineReady, setOfflineReady] } = useRegisterSW({
+    onRegisteredSW: (_url, reg) => {
+      setRegistration(reg)
+      if (reg?.waiting) setPending(true)
+    },
     onRegisterError: () => {
       setStatus('error')
       setMessage('No se pudo preparar el servicio de actualizaciones.')
@@ -48,7 +51,11 @@ export function usePwaUpdates() {
     try {
       const waiting = registration?.waiting
       if (waiting) await activatePwaUpdate(waiting, navigator.serviceWorker)
-      else if (!reloadReady) throw new Error('La actualización aún no está lista. Inténtalo de nuevo.')
+      else if (!reloadReady) {
+        setPending(false)
+        setNeedRefresh(false)
+        throw new Error('La actualización ya no está en espera. Vuelve a buscarla.')
+      }
       window.location.reload()
     } catch (error) {
       setStatus('error')
