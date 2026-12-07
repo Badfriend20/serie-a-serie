@@ -5,11 +5,14 @@ import { Button } from '../atoms/Button'
 import { ProgressBar } from '../atoms/ProgressBar'
 import { Surface } from '../atoms/Surface'
 import { SetTracker } from '../molecules/SetTracker'
-import { getRoutineProgress, getTrainingGroups, getRestAfterSet, isRoundComplete } from '../../model'
+import { getRoutineProgress, getTrainingGroups, getRestAfterSet } from '../../model'
 import { ToggleSwitch } from '../atoms/ToggleSwitch'
 import { DEFAULT_REST_SECONDS } from '../../config'
 import { useRestTimer } from '../../useRestTimer'
-import { RestTimerControls } from '../molecules/RestTimerControls'
+import { getRoundStates, getSuggestedSet, entryDone } from '../../trainingPresentation'
+import { useConfirm } from '../atoms/ConfirmDialog'
+import { Icon } from '../atoms/Icon'
+import { RestTimerControls, RestTimerPlayer } from '../molecules/RestTimerControls'
 
 const Header = styled.div`display:flex; justify-content:space-between; align-items:start; gap:1rem; h2 { margin:0; font-size:1.25rem; overflow-wrap:anywhere; }`
 const StickySummary = styled.div`
@@ -54,13 +57,22 @@ const Confetti = styled.span<{ $index: number }>`
 `
 const Actions = styled.div`display:flex; flex-wrap:wrap; gap:.45rem; margin-top:1.1rem;`
 const Items = styled.div`display:grid; gap:1rem; margin-top:1.2rem;`
-const Item = styled.div`padding:1rem; background:${({ theme }) => theme.elevated}; border:1px solid ${({ theme }) => theme.border}; border-radius:15px;`
+const Item = styled.div`min-width:0;`
 
 const Block = styled.section`
-  display:grid; gap:.75rem; padding:1rem; border:1px solid ${({ theme }) => theme.accentStrong};
+  display:grid; gap:.75rem; padding:.75rem; border:1px solid ${({ theme }) => theme.accentStrong};
   border-radius:15px; background:${({ theme }) => theme.surface};
 `
 const BlockTitle = styled.h3`margin:0; font-size:1rem; overflow-wrap:anywhere;`
+const BlockHeader = styled.div`display:flex; align-items:center; gap:.55rem; min-width:0; svg { flex:none; color:${({theme})=>theme.accentStrong}; }`
+const Rounds = styled.div`display:flex; flex-wrap:wrap; align-items:center; gap:.35rem;`
+const Round = styled.span<{ $done:boolean; $current:boolean }>`
+  display:grid; place-items:center; min-width:30px; height:30px; padding:0 .25rem; border-radius:999px;
+  background:${({theme,$done,$current})=>$done?theme.success:$current?theme.accent:theme.elevated};
+  color:${({theme,$done,$current})=>$done?theme.onSuccess:$current?theme.onAccent:theme.muted}; font-size:.78rem; font-weight:750;
+  transition:background .2s ease, color .2s ease;
+`
+const Hint = styled.p`display:flex; align-items:center; gap:.4rem; margin:0; color:${({theme})=>theme.muted}; font-size:.83rem; overflow-wrap:anywhere; svg { flex:none; }`
 const Mode = styled.div`display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem;`
 
 export function RoutineCard({ id }: { id: string }) {
@@ -71,6 +83,13 @@ export function RoutineCard({ id }: { id: string }) {
   const resetRoutineMarks = useAppStore(state => state.resetRoutineMarks)
   const resetRoutineWeights = useAppStore(state => state.resetRoutineWeights)
   const timer = useRestTimer(id)
+  const confirm = useConfirm()
+  const exercises = useAppStore(state=>state.exercises)
+  const [lastEntry,setLastEntry] = useState<string|null>(null)
+  const suggestion = routine ? getSuggestedSet(routine,completed,lastEntry) : null
+  const nameFor = (exerciseId:string) => exercises.find(item=>item.id===exerciseId)?.name ?? 'Ejercicio'
+  const nextLabel = suggestion ? nameFor(suggestion.entry.exerciseId)+' · Serie '+(suggestion.index+1) : null
+  const finishedExercises = routine?.entries.filter(entry=>entryDone(entry,completed)===entry.sets).length ?? 0
   const setGrouped = useAppStore(state => state.setGrouped)
   const groups = routine ? getTrainingGroups(routine) : []
   const hasBlocks = routine?.blocks?.some(block => block.entryIds.length >= 2) ?? false
@@ -93,15 +112,14 @@ export function RoutineCard({ id }: { id: string }) {
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
       <StickySummary>
         <Header>
-          <div><h2>{routine?.name}</h2><Muted>{done} de {total} series completas</Muted></div>
+          <div><h2>{routine?.name}</h2><Muted>{done} de {total} series · {finishedExercises}/{routine?.entries.length ?? 0} ejercicios</Muted></div>
           <Score><Percent>{percent}%</Percent></Score>
         </Header>
         <Progress><ProgressBar value={percent} label={`Avance de ${routine?.name}`} /></Progress>
-        <RestTimerControls enabled={timer.enabled} remaining={timer.remaining}
-          alertsEnabled={timer.alertsEnabled} alertMessage={timer.alertMessage} alertsAvailable={timer.alertsAvailable}
-          onAlertsToggle={() => { void timer.toggleAlerts() }} onToggle={timer.toggle} onSkip={timer.stop} />
+
       </StickySummary>
-      {complete && <Completion role="status">✓ ¡Rutina completada!</Completion>}
+      <div style={{marginTop:'.8rem'}}><RestTimerControls timer={timer}/></div>
+      {complete && <Completion role="status">✓ ¡Rutina completada!<Muted>{total} series · {finishedExercises} ejercicios completados.</Muted></Completion>}
       {celebrating && <Celebration aria-hidden="true">
         <FestiveBadge>🎉 ¡Rutina completada!</FestiveBadge>
         {Array.from({ length: 12 }, (_, index) => <Confetti key={index} $index={index} />)}
@@ -110,35 +128,42 @@ export function RoutineCard({ id }: { id: string }) {
         label="Entrenamiento por bloques" onChange={checked => { timer.stop(); setGrouped(id, checked) }} /></Mode>}
       {routine?.entries.length ? <Items>{groups.map(group => {
         const block = group.entries.length >= 2 ? group.block : undefined
-        const rounds = Math.max(...group.entries.map(entry => entry.sets))
-        const doneRounds = Array.from({ length: rounds }, (_, index) => isRoundComplete(group.entries, completed, index)).filter(Boolean).length
+        const rounds = getRoundStates(group.entries,completed)
+        const doneRounds = rounds.filter(round=>round.complete).length
+        const nextRound = rounds.find(round=>!round.complete)
         const Group = block ? Block : Item
         return <Group key={block?.id ?? group.entries[0].id}>
-          {block && <div><BlockTitle>{block.name}</BlockTitle><Muted>{doneRounds} de {rounds} rondas · {block.restMode === 'round'
+          {block && <><BlockHeader><Icon name="exercises"/><div><BlockTitle>{block.name}</BlockTitle><Muted>{doneRounds} de {rounds.length} rondas · {block.restMode === 'round'
             ? (block.restSeconds ?? DEFAULT_REST_SECONDS) + ' s por ronda'
-            : block.restMode === 'none' ? 'Sin descanso automático' : 'Descanso por serie'}</Muted></div>}
+            : block.restMode === 'none' ? 'Sin descanso automático' : 'Descanso por serie'}</Muted></div></BlockHeader>
+          <Rounds aria-label="Avance de rondas">{rounds.map(round=><Round key={round.index} $done={round.complete} $current={round.index===nextRound?.index} aria-label={'Ronda '+(round.index+1)+': '+(round.complete?'completada':'pendiente')}>{round.complete?<Icon name="check" width="17" height="17"/>:round.index+1}</Round>)}</Rounds></>}
           {group.entries.map(entry => <SetTracker key={entry.id} entry={entry} index={routine.entries.indexOf(entry) + 1}
-            showRest={!block || block.restMode === 'each'} onSetUncompleted={block ? timer.stop : undefined}
+            showRest={!block || block.restMode === 'each'} active={lastEntry===entry.id} suggestedIndex={suggestion?.entry.id===entry.id?suggestion.index:undefined} onSetUncompleted={()=>{setLastEntry(entry.id);timer.stop()}}
             onSetCompleted={setIndex => {
+              setLastEntry(entry.id)
               const state = useAppStore.getState()
               const current = state.routines.find(item => item.id === id)
               const seconds = current ? getRestAfterSet(current, entry, setIndex, state.completed) : null
               if (seconds === null) timer.stop()
               else timer.start(seconds)
             }} />)}
+          {block && nextRound && <Hint><Icon name="arrow" width="18" height="18"/>Falta {nextRound.missing.map(entry=>nameFor(entry.exerciseId)).join(', ')} para completar la ronda {nextRound.index+1}.</Hint>}
+          {block && !nextRound && <Hint><Icon name="check" width="18" height="18"/>Bloque completado</Hint>}
         </Group>
       })}</Items> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
       <Actions>
-        <Button size="small" variant="quiet" disabled={done === 0} onClick={() => {
-          if (window.confirm('¿Reiniciar las series completadas de esta rutina? Los pesos se conservarán.')) {
+        <Button size="small" variant="quiet" disabled={done === 0} onClick={async () => {
+          if (await confirm({title:'Reiniciar series',message:'Se borrarán las marcas completadas de esta rutina. Los pesos se conservarán.',action:'Reiniciar',danger:true})) {
             resetRoutineMarks(id)
+            setLastEntry(null)
             timer.stop()
           }
-        }}><span aria-hidden="true">↻</span> Reiniciar series</Button>
-        <Button size="small" variant="quiet" disabled={!hasWeights} onClick={() => {
-          if (window.confirm('¿Borrar los pesos de los ejercicios de esta rutina? Las series completadas se conservarán.')) resetRoutineWeights(id)
-        }}><span aria-hidden="true">⌫</span> Borrar pesos</Button>
+        }}><Icon name="refresh" width="17" height="17"/> Reiniciar series</Button>
+        <Button size="small" variant="quiet" disabled={!hasWeights} onClick={async () => {
+          if (await confirm({title:'Borrar pesos',message:'Se eliminarán los pesos de esta rutina. Las series completadas se conservarán.',action:'Borrar pesos',danger:true})) resetRoutineWeights(id)
+        }}><Icon name="weight" width="17" height="17"/> Borrar pesos</Button>
       </Actions>
+      {timer.enabled && timer.remaining!==null && <RestTimerPlayer timer={timer} next={nextLabel}/>}
     </Surface>
   )
 }
