@@ -3,6 +3,8 @@ import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { Routine } from '../../model'
 import { useConfirm } from '../atoms/ConfirmDialog'
+import { MotionPanel } from '../atoms/MotionPanel'
+import { motion } from '../../motion'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { MAX_NAME_LENGTH } from '../../config'
@@ -24,7 +26,7 @@ const Tab = styled.button<{ $active: boolean }>`
   min-height:44px; padding:.45rem .15rem; min-width:0; border:0; border-radius:10px; font-size:.85rem; font-weight:700;
   background:${({ theme, $active }) => $active ? theme.accent : 'transparent'};
   color:${({ theme, $active }) => $active ? theme.onAccent : theme.muted};
-  overflow-wrap:anywhere;
+  overflow-wrap:anywhere; transition:background ${motion.fast}ms ease,color ${motion.fast}ms ease;
 `
 const Form = styled.form`display:grid; gap:.65rem;`
 
@@ -74,8 +76,8 @@ export function RoutineEditor({ id, onBack }: { id: string; onBack: () => void }
       {sections.map(([value, label]) => <Tab key={value} $active={section === value} aria-pressed={section === value}
         onClick={() => setSection(value)}>{label}</Tab>)}
     </Tabs>
-    {section === 'exercises' ? <RoutineExerciseList routine={routine} /> :
+    <MotionPanel key={section}>{section === 'exercises' ? <RoutineExerciseList routine={routine} /> :
       section === 'blocks' ? <RoutineBlocksEditor routine={routine} /> :
-      <RoutineSettings routine={routine} onBack={onBack} />}
+      <RoutineSettings routine={routine} onBack={onBack} />}</MotionPanel>
   </EditorStack>
 }
