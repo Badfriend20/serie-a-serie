@@ -2,6 +2,8 @@ import { useState } from 'react'
 import styled from 'styled-components'
 import { getRoutineProgress } from '../../model'
 import { useAppStore } from '../../store'
+import { Collapse } from '../atoms/MotionPanel'
+import { motion } from '../../motion'
 import { Icon } from '../atoms/Icon'
 import { ProgressBar } from '../atoms/ProgressBar'
 
@@ -11,6 +13,8 @@ const Tile = styled.button<{ $active?:boolean }>`
   display:flex; align-items:center; gap:.75rem; width:100%; min-width:0; text-align:left; min-height:62px; padding:.7rem .8rem;
   border:1px solid ${({theme,$active})=>$active?theme.accentStrong:theme.border}; border-radius:${({theme})=>theme.radius.md};
   background:${({theme})=>theme.surface}; color:${({theme})=>theme.text};
+  transition:border-color ${motion.fast}ms ease,transform ${motion.fast}ms ease;
+  &:active { transform:scale(.99); }
   &:hover { border-color:${({theme})=>theme.accentStrong}; }
   svg { flex:none; }
 `
@@ -31,9 +35,9 @@ export function RoutinePicker({ activeId, onSelect }: { activeId: string; onSele
       <Icon name="training" width="26" height="26"/><Body><strong>{active?.name ?? 'Elegir rutina'}</strong>
       {active && progress && <Detail>{mode(active)} · {progress.done}/{progress.total} series</Detail>}</Body>
       {progress && <Percent>{progress.percent}%</Percent>}
-      <Icon name="chevron" style={{transform:open?'rotate(180deg)':undefined}}/>
+      <Icon name="chevron" style={{transform:open?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
     </Tile>
-    {open && <Options id="routine-options" aria-label="Seleccionar rutina">
+    <Collapse open={open} id="routine-options"><Options aria-label="Seleccionar rutina">
       {routines.map(routine=>{
         const p = getRoutineProgress(routine,completed)
         return <Tile key={routine.id} $active={routine.id===activeId} aria-pressed={routine.id===activeId} onClick={()=>{if(routine.id!==activeId)onSelect(routine.id);setOpen(false)}}>
@@ -42,6 +46,6 @@ export function RoutinePicker({ activeId, onSelect }: { activeId: string; onSele
         </Tile>
       })}
       {active && <Tile onClick={()=>{onSelect(active.id);setOpen(false)}}>Plegar rutina <Icon name="chevron" style={{marginLeft:'auto'}}/></Tile>}
-    </Options>}
+    </Options></Collapse>
   </Shell>
 }
