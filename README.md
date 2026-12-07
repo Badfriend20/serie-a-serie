@@ -91,3 +91,7 @@ La navegación inferior móvil conserva las cuatro secciones con iconos y etique
 - Rutina individual y por bloques: marcar fuera de orden, rondas de distinta longitud, plegar y reabrir ejercicios, celebración al 100 %.
 - Descanso: pausar, recargar, reanudar, ajustar ±15 s, cambiar de sección y omitir. Verificar avisos cuando Android permita ejecución.
 - Respaldo: importar archivo anterior y exportar/importar con nuevas preferencias, conservando series, pesos y rutinas.
+
+## Transiciones y movimiento
+
+El movimiento se centraliza en `src/motion.ts` (140–260 ms). Los cambios de pestaña, editor y rutina tienen una entrada por opacidad sin remontar el entrenamiento al navegar. `Collapse` anima la altura de los controles desplegables y deja los controles cerrados fuera de la navegación por teclado. `useReorderMotion` usa FLIP y Web Animations API para mover los nodos existentes de ejercicios y grupos, con soporte para pulsaciones sucesivas; el estado se actualiza inmediatamente. Las barras de avance, checks, rondas, temporizador y avisos usan transiciones breves. No se añade ninguna dependencia ni se cambia el almacenamiento. Si el navegador no admite Web Animations API o el sistema solicita movimiento reducido, los cambios de disposición son inmediatos. Comprobación manual: reordenar en ambos sentidos y rápidamente, abrir/cerrar detalles, cambiar de pestaña con descanso en curso y activar movimiento reducido.
