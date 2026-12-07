@@ -2,59 +2,74 @@ import { useState, type FormEvent } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../store'
 import { Button } from '../components/atoms/Button'
+import { Surface } from '../components/atoms/Surface'
 import { TextField } from '../components/atoms/TextField'
 import { RoutineEditor } from '../components/organisms/RoutineEditor'
 import { MAX_NAME_LENGTH, MAX_ROUTINES } from '../config'
 
-const Stack = styled.div`display:grid; gap:1rem; align-content:start;`
-const Form = styled.form`display:flex; gap:.6rem; flex-wrap:wrap; > input { flex:1 1 230px; }`
-const List = styled.div`display:grid; gap:.5rem;`
-const Group = styled.div<{ $active: boolean }>`
-  min-width:0; border:2px solid ${({ theme, $active }) => $active ? theme.accentStrong : theme.border};
-  border-radius:14px; overflow:hidden; background:${({ theme }) => theme.surface};
+const Stack = styled.div`display:grid; gap:1rem; align-content:start; min-width:0;`
+const Heading = styled.div`
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem;
+  h1 { margin:0; font-size:1.65rem; }
 `
-const Tile = styled.button<{ $active: boolean }>`
-  width:100%; min-height:54px; padding:.7rem 1rem; text-align:left; border:0;
-  color:${({ theme }) => theme.text}; background:${({ theme, $active }) => $active ? theme.elevated : theme.surface};
-  font-weight:700; overflow-wrap:anywhere;
+const Note = styled.p`color:${({ theme }) => theme.muted}; margin:.2rem 0; font-size:.9rem;`
+const List = styled.div`display:grid; gap:.65rem;`
+const Tile = styled.button`
+  display:flex; align-items:center; justify-content:space-between; gap:.8rem; width:100%;
+  text-align:left; min-height:88px; padding:1rem; border:1px solid ${({ theme }) => theme.border};
+  border-radius:${({ theme }) => theme.radius.lg}; background:${({ theme }) => theme.surface};
+  color:${({ theme }) => theme.text}; box-shadow:${({ theme }) => theme.shadow};
+  &:hover { border-color:${({ theme }) => theme.accentStrong}; }
 `
-const EditorPanel = styled.div`
-  padding:.75rem; border-top:1px solid ${({ theme }) => theme.border};
-  > section { box-shadow:none; }
+const TileBody = styled.div`
+  min-width:0; strong { display:block; font-size:1.05rem; overflow-wrap:anywhere; }
 `
-const Note = styled.p`color:${({ theme }) => theme.muted}; margin:0;`
+const Chevron = styled.span`flex:none; color:${({ theme }) => theme.accentStrong}; font-size:1.4rem;`
+const Form = styled.form`display:grid; gap:.65rem; label { font-weight:650; } h2 { margin:0; font-size:1.1rem; }`
+const Actions = styled.div`display:flex; gap:.5rem; flex-wrap:wrap;`
 
 export function RoutinesPage() {
   const [name, setName] = useState('')
+  const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const routines = useAppStore(state => state.routines)
   const addRoutine = useAppStore(state => state.addRoutine)
   const activeId = routines.some(routine => routine.id === selectedId) ? selectedId : null
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return
-    addRoutine(name.trim())
-    setName('')
+    const trimmed = name.trim()
+    if (!trimmed || routines.length >= MAX_ROUTINES) return
+    const before = new Set(useAppStore.getState().routines.map(routine => routine.id))
+    addRoutine(trimmed)
+    const created = useAppStore.getState().routines.find(routine => !before.has(routine.id))
+    if (created) { setSelectedId(created.id); setName(''); setCreating(false); window.scrollTo(0, 0) }
   }
-  return (
-    <Stack>
-      <div><h1>Organizar rutinas</h1><Note>Crea una rutina y agrega ejercicios del catálogo o nuevos.</Note></div>
-      <Form onSubmit={submit}>
-        <TextField aria-label="Nombre de la nueva rutina" placeholder="Nueva rutina, por ejemplo, Día A" maxLength={MAX_NAME_LENGTH} value={name} onChange={event => setName(event.target.value)} />
-        <Button type="submit" variant="primary" disabled={!name.trim() || routines.length >= MAX_ROUTINES}>Crear rutina</Button>
-      </Form>
-      {!!routines.length && <List aria-label="Rutinas para editar">{routines.map(routine =>
-        <Group key={routine.id} $active={activeId === routine.id}>
-          <Tile $active={activeId === routine.id} aria-expanded={activeId === routine.id}
-            aria-controls={activeId === routine.id ? `routine-editor-${routine.id}` : undefined}
-            onClick={() => setSelectedId(activeId === routine.id ? null : routine.id)}>
-            {routine.name} · {routine.entries.length} ejercicios
-          </Tile>
-          {activeId === routine.id && <EditorPanel id={`routine-editor-${routine.id}`}>
-            <RoutineEditor id={routine.id} />
-          </EditorPanel>}
-        </Group>
-      )}</List>}
-    </Stack>
-  )
+  if (activeId) return <RoutineEditor key={activeId} id={activeId} onBack={() => { setSelectedId(null); window.scrollTo(0, 0) }} />
+  return <Stack>
+    <Heading>
+      <div><h1>Mis rutinas</h1><Note>{routines.length} {routines.length === 1 ? 'rutina' : 'rutinas'}</Note></div>
+      <Button variant="primary" disabled={routines.length >= MAX_ROUTINES} onClick={() => setCreating(value => !value)}
+        aria-expanded={creating}>+ Nueva rutina</Button>
+    </Heading>
+    {creating && <Surface><Form onSubmit={submit}>
+      <h2>Crear rutina</h2>
+      <label htmlFor="new-routine-name">Nombre</label>
+      <TextField id="new-routine-name" autoFocus placeholder="Ej. Tren superior" maxLength={MAX_NAME_LENGTH} value={name} onChange={event => setName(event.target.value)} />
+      <Actions><Button variant="primary" type="submit" disabled={!name.trim() || routines.length >= MAX_ROUTINES}>Crear y editar</Button>
+        <Button onClick={() => { setCreating(false); setName('') }}>Cancelar</Button></Actions>
+    </Form></Surface>}
+    {!routines.length && !creating && <Surface>
+      <h2>Aún no tienes rutinas</h2><Note>Crea tu primera rutina y añade los ejercicios que quieras realizar.</Note>
+      <Button variant="primary" onClick={() => setCreating(true)}>Crear mi primera rutina</Button>
+    </Surface>}
+    <List aria-label="Mis rutinas">{routines.map(routine => {
+      const blocks = routine.blocks?.filter(block => block.entryIds.length >= 2).length ?? 0
+      const sets = routine.entries.reduce((total, entry) => total + entry.sets, 0)
+      return <Tile key={routine.id} onClick={() => { setSelectedId(routine.id); setCreating(false); window.scrollTo(0, 0) }} aria-label={'Editar ' + routine.name}>
+        <TileBody><strong>{routine.name}</strong>
+          <Note>{routine.entries.length} ejercicios · {sets} series{blocks ? ' · ' + blocks + (blocks === 1 ? ' bloque' : ' bloques') : ''}</Note>
+        </TileBody><Chevron aria-hidden="true">›</Chevron>
+      </Tile>
+    })}</List>
+  </Stack>
 }

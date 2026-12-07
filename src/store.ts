@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { emptyData, migrateWeights, pruneBlocks, getTrainingGroups, type RoutineBlock, type Accent, type AppData, type ThemeMode } from './model'
+import { emptyData, migrateWeights, pruneBlocks, getTrainingGroups, saveRoutineBlock, type RoutineBlock, type Accent, type AppData, type ThemeMode } from './model'
 import { MAX_ENTRIES_PER_ROUTINE, MAX_ENTRY_NOTE_LENGTH, MAX_EXERCISES, MAX_NAME_LENGTH,
   MAX_REST_SECONDS, MAX_ROUTINES, MAX_WEIGHT_KG, MIN_REST_SECONDS } from './config'
 
@@ -19,6 +19,7 @@ type AppStore = AppData & {
   setEntryNote: (routineId: string, entryId: string, note: string) => void
   setEntryRest: (routineId: string, entryId: string, seconds: number | null) => void
   setGrouped: (routineId: string, grouped: boolean) => void
+  saveBlock: (routineId: string, blockId: string | null, draft: Omit<RoutineBlock, 'id'>) => void
   addBlock: (routineId: string) => void
   updateBlock: (routineId: string, blockId: string, patch: Partial<Pick<RoutineBlock, 'name' | 'restMode' | 'restSeconds'>>) => void
   removeBlock: (routineId: string, blockId: string) => void
@@ -105,6 +106,10 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
   }),
   setGrouped: (routineId, grouped) => set(state => ({ routines: state.routines.map(routine =>
     routine.id === routineId ? { ...routine, grouped } : routine) })),
+  saveBlock: (routineId, blockId, draft) => set(state => ({
+    routines: state.routines.map(routine => routine.id === routineId && (blockId === null || routine.blocks?.some(block => block.id === blockId))
+      ? saveRoutineBlock(routine, blockId ?? id(), draft) : routine)
+  })),
   addBlock: routineId => set(state => ({ routines: state.routines.map(routine => {
     if (routine.id !== routineId || (routine.blocks?.length ?? 0) >= MAX_ENTRIES_PER_ROUTINE) return routine
     const blocks = routine.blocks ?? []
