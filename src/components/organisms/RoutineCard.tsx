@@ -11,6 +11,7 @@ import { DEFAULT_REST_SECONDS } from '../../config'
 import { useRestTimer } from '../../useRestTimer'
 import { getRoundStates, getSuggestedSet, entryDone } from '../../trainingPresentation'
 import { useConfirm } from '../atoms/ConfirmDialog'
+import { motion, checkIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
 import { RestTimerControls, RestTimerPlayer } from '../molecules/RestTimerControls'
 
@@ -70,7 +71,7 @@ const Round = styled.span<{ $done:boolean; $current:boolean }>`
   display:grid; place-items:center; min-width:30px; height:30px; padding:0 .25rem; border-radius:999px;
   background:${({theme,$done,$current})=>$done?theme.success:$current?theme.accent:theme.elevated};
   color:${({theme,$done,$current})=>$done?theme.onSuccess:$current?theme.onAccent:theme.muted}; font-size:.78rem; font-weight:750;
-  transition:background .2s ease, color .2s ease;
+  transition:background ${motion.normal}ms ease, color ${motion.normal}ms ease; & > svg { animation:${checkIn} ${motion.normal}ms ${motion.ease}; }
 `
 const Hint = styled.p`display:flex; align-items:center; gap:.4rem; margin:0; color:${({theme})=>theme.muted}; font-size:.83rem; overflow-wrap:anywhere; svg { flex:none; }`
 const Mode = styled.div`display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem;`
