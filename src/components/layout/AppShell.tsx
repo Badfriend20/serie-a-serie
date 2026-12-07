@@ -11,9 +11,8 @@ import { readUiState, saveUiState } from '../../uiState'
 
 type Page = 'training' | 'routines' | 'exercises' | 'settings'
 const Frame = styled.div`
-  --nav-bottom:calc(72px + env(safe-area-inset-bottom, 0px));
   max-width:820px; padding:1rem 1rem calc(var(--nav-bottom) + var(--rest-space, 0px) + 1.25rem); margin:auto;
-  @media (min-width:1024px) { --nav-bottom:0px; margin-left:max(220px, calc((100vw - 1040px)/2 + 220px)); margin-right:auto; padding:1.5rem 2rem calc(var(--rest-space, 0px) + 1.25rem); }
+  @media (min-width:1024px) { margin-left:max(220px, calc((100vw - 1040px)/2 + 220px)); margin-right:auto; padding:1.5rem 2rem calc(var(--rest-space, 0px) + 1.25rem); }
 `
 const Header = styled.header`padding:.4rem .15rem 1rem; display:flex; align-items:center; gap:.65rem;`
 const Logo = styled.div`width:36px; height:36px; display:grid; place-items:center; background:${({ theme }) => theme.accent}; color:${({ theme }) => theme.onAccent}; border-radius:12px; font-weight:900;`
@@ -42,6 +41,8 @@ export function AppShell() {
     const saved = readUiState('page')
     return saved === 'routines' || saved === 'exercises' || saved === 'settings' ? saved : 'training'
   })
+  const [trainingRevision,setTrainingRevision] = useState(0)
+  const navigate = (value: Page) => { saveUiState('page',value); setPage(value); if(page!==value)window.scrollTo(0,0) }
   const updates = usePwaUpdates()
   const [dismissed, setDismissed] = useState(false)
   const { hasUpdate, offlineReady, isBusy, status, message } = updates
@@ -51,12 +52,14 @@ export function AppShell() {
       <Header><Logo aria-hidden="true"><Icon name="check"/></Logo><Brand>Serie a serie</Brand></Header>
       <Nav aria-label="Secciones">
         {([['training', 'Entrenar'], ['routines', 'Rutinas'], ['exercises', 'Ejercicios'], ['settings', 'Ajustes']] as [Page, string][]).map(([value, label]) =>
-          <Tab key={value} $active={page === value} aria-current={page === value ? 'page' : undefined} onClick={() => {
-            saveUiState('page', value)
-            if (page !== value) { setPage(value); window.scrollTo(0,0) }
-          }}><NavIcon $active={page === value}><Icon name={value}/></NavIcon><span>{label}</span></Tab>)}
+          <Tab key={value} $active={page === value} aria-current={page === value ? 'page' : undefined} onClick={()=>navigate(value)}><NavIcon $active={page === value}><Icon name={value}/></NavIcon><span>{label}</span></Tab>)}
       </Nav>
-      <main>{page === 'training' ? <TrainingPage /> : page === 'routines' ? <RoutinesPage /> : page === 'exercises' ? <ExercisesPage /> : <SettingsPage updates={updates} />}</main>
+      <main>
+        <div hidden={page!=='training'}><TrainingPage key={trainingRevision} onCreateRoutine={()=>navigate('routines')}/></div>
+        {page==='routines'&&<RoutinesPage/>}
+        {page==='exercises'&&<ExercisesPage/>}
+        {page==='settings'&&<SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/>}
+      </main>
       {(showUpdate || (!hasUpdate && offlineReady)) && <Toast role="status">
         <span>{showUpdate ? status === 'error' ? message : 'Hay una versión nueva disponible.' : 'Lista para usar sin conexión.'}</span>
         <Button size="small" variant="primary" disabled={isBusy} onClick={() => {
