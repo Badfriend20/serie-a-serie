@@ -100,7 +100,7 @@ export function useRestTimer(routineId: string) {
     },
     stop: () => {
       void clearRestNotification()
-      if (timer.endsAt !== null) update({ ...timer, endsAt: null })
+      if (timer.endsAt !== null || timer.pausedSeconds !== null) update(emptyTimer(routineId, timer.enabled))
     }
   }
 }
