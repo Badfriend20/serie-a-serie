@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import { KG_PER_LB, MAX_WEIGHT_KG } from '../../config'
@@ -6,7 +6,7 @@ import { Icon } from '../atoms/Icon'
 import { useFeedback } from '../../useFeedback'
 import { FeedbackToast } from './FeedbackToast'
 import { ToggleSwitch } from '../atoms/ToggleSwitch'
-import { readWeightUnit, saveUiState } from '../../uiState'
+import { readWeightUnit, saveUiState, subscribeUiState } from '../../uiState'
 
 const Shell = styled.div`border-radius:10px; padding:.1rem .55rem; background:${({theme})=>theme.elevated};`
 const Disclosure = styled.button`
@@ -27,7 +27,7 @@ export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exe
   const weight = useAppStore(state => state.weightsKg[entryId] ?? null)
   const setWeightKg = useAppStore(state => state.setWeightKg)
   const [expanded, setExpanded] = useState(false)
-  const [unit, setUnit] = useState<'kg' | 'lb'>(readWeightUnit)
+  const unit = useSyncExternalStore(subscribeUiState,readWeightUnit)
   const [editing, setEditing] = useState<string | null>(null)
   const feedback = useFeedback()
   const before = useRef<number|null>(null)
@@ -41,7 +41,7 @@ export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exe
     <Shell>
       <Disclosure type="button" aria-expanded={expanded} aria-controls={expanded ? `weight-fields-${entryId}` : undefined}
         aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} peso de ${exerciseName}`}
-        onClick={() => { if(!expanded)setUnit(readWeightUnit()); setExpanded(!expanded); setEditing(null) }}>
+        onClick={() => { setExpanded(!expanded); setEditing(null) }}>
         <WeightLabel><Icon name="weight" width="18" height="18"/>
         {(expanded || weight === null) && <Label>{weight===null?'Agregar peso':'Peso'}</Label>}
         {!expanded && weight !== null && <><Summary>{display(unit==='lb'?weight/KG_PER_LB:weight)} {unit}</Summary><Label>· {display(unit==='lb'?weight:weight/KG_PER_LB)} {unit==='lb'?'kg':'lb'}</Label></>}
@@ -56,7 +56,6 @@ export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exe
           label={`Unidad de peso de ${exerciseName}`}
           onChange={isLb => {
             const next = isLb ? 'lb' : 'kg'
-            setUnit(next)
             saveUiState('weightUnit', next)
             setEditing(null)
           }} />
