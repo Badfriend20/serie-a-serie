@@ -123,9 +123,9 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     if(!routine||!routine.entries.length)return state
     const existing=state.sessions?.[routineId],now=Date.now()
     const progress=getRoutineProgress(routine,state.completed)
-    const next=transitionSession(existing,action,progress,now,existing?undefined:id())
+    const next=transitionSession(existing,action,progress,now,existing?.id?undefined:id())
     if(!next||next===existing)return state
-    return {sessions:{...state.sessions,[routineId]:next}}
+    return {sessions:{...state.sessions,[routineId]:next.id?next:{...next,id:id()}}}
   }),
   setSessionRest:(routineId,endsAt)=>set(state=>{
     const existing=state.sessions?.[routineId]
