@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../../store'
-import { getTrainingGroups, type Routine, type RoutineBlock, type BlockRestMode } from '../../model'
+import { getBlockSelection, getTrainingGroups, type Routine, type RoutineBlock, type BlockRestMode } from '../../model'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_NAME_LENGTH, MAX_REST_SECONDS, MIN_REST_SECONDS } from '../../config'
 import { MotionPanel } from '../atoms/MotionPanel'
 import { useReorderMotion } from '../../useReorderMotion'
@@ -29,15 +29,14 @@ const ErrorText = styled.p`margin:0; color:${({ theme }) => theme.danger}; font-
 function BlockForm({ routine, block, onClose }: { routine: Routine; block?: RoutineBlock; onClose: () => void }) {
   const exercises = useAppStore(state => state.exercises)
   const saveBlock = useAppStore(state => state.saveBlock)
-  const occupied = new Set((routine.blocks ?? []).filter(item => item.id !== block?.id).flatMap(item => item.entryIds))
-  const available = routine.entries.filter(entry => !occupied.has(entry.id))
+  const {available,occupied,initialSelected}=getBlockSelection(routine,block?.id)
   const suggestedName = () => {
     let number = 1
     while (routine.blocks?.some(item => item.name === 'Bloque ' + number)) number++
     return 'Bloque ' + number
   }
   const [name, setName] = useState(block?.name ?? suggestedName)
-  const [selected, setSelected] = useState<string[]>(()=>(block?.entryIds??[]).filter(id=>available.some(entry=>entry.id===id)))
+  const [selected, setSelected] = useState<string[]>(()=>initialSelected)
   const [restMode, setRestMode] = useState<BlockRestMode>(block?.restMode ?? 'round')
   const [rest, setRest] = useState(block?.restSeconds === undefined ? '' : String(block.restSeconds))
   const [error, setError] = useState('')
