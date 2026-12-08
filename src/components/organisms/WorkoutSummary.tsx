@@ -48,8 +48,8 @@ export function WorkoutSummary({routine,data,open,onClose,unit}:{routine:Routine
     {label:'Series completadas',value:progress.done+'/'+progress.total,icon:'check'},
     {label:'Ejercicios completados',value:finished+'/'+routine.entries.length,icon:'training'},
     {label:'Descanso con temporizador',value:session?formatDuration(restElapsed(session,now)):'Sin registro',icon:'timer'},
-    {label:'Repeticiones registradas',value:number(summary.reps),icon:'refresh'},
-    {label:'Volumen de fuerza',value:mass(summary.strengthKg),icon:'weight'}
+    {label:'Repeticiones registradas',value:summary.reps===0&&summary.unknownSets>0?'Sin registro':number(summary.reps),icon:'refresh'},
+    {label:'Volumen de fuerza',value:summary.strengthKg===0&&(summary.unknownSets>0||summary.unknownLoad>0)?'Sin dato completo':mass(summary.strengthKg),icon:'weight'}
   ]
   if(groups.length){metrics.push({label:'Bloques completados',value:finishedBlocks+'/'+groups.length,icon:'exercises'},{label:'Rondas completadas',value:rounds.filter(r=>r.complete).length+'/'+rounds.length,icon:'check'})}
   return createPortal(<Dialog ref={ref} aria-labelledby="workout-summary-title" onCancel={e=>{e.preventDefault();onClose()}}>
