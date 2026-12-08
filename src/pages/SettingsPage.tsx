@@ -9,6 +9,7 @@ import { useConfirm } from '../components/atoms/ConfirmDialog'
 import { ToggleSwitch } from '../components/atoms/ToggleSwitch'
 import { Button } from '../components/atoms/Button'
 import { Surface } from '../components/atoms/Surface'
+import { pauseSession } from '../workout'
 import { clearRestNotification } from '../restAlerts'
 import { MAX_BACKUP_BYTES } from '../config'
 import { readTimerEnabled, readUiState, readWeightUnit, saveUiState, readHaptics, readCollapseCompleted, readCompact } from '../uiState'
@@ -39,7 +40,9 @@ export function SettingsPage({ updates, onImported }: { updates: PwaUpdates; onI
   const importData = useAppStore(state => state.importData)
   const download = () => {
     const { exercises, routines, completed, weightsKg, mode, accent, setRecords, sessions } = useAppStore.getState()
-    const backup = createBackup({ exercises, routines, completed, weightsKg, mode, accent },
+    const now=Date.now()
+    const savedSessions=Object.fromEntries(Object.entries(sessions??{}).map(([id,s])=>[id,{...pauseSession(s,now,s.finished),restUntil:null}]))
+    const backup = createBackup({ exercises, routines, completed, weightsKg, mode, accent, setRecords, sessions:savedSessions },
       { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true', haptics:readHaptics(),collapseCompleted:readCollapseCompleted(),compact:readCompact() })
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
     const link = document.createElement('a')
