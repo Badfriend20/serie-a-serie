@@ -111,3 +111,11 @@ Marcar una serie toma una instantánea de su peso configurado, objetivo y conven
 ### Opciones unificadas y edición adaptable
 
 En Entrenar, abre **Opciones** para cambiar descanso automático, notificaciones, modalidad y vista Compacto/Detallado con el mismo componente ToggleSwitch. Los avisos requieren autorización del navegador y descanso activo para habilitarse; si ya estaban habilitados, se pueden desactivar aun con el descanso desactivado. Sin bloques completos, la modalidad por bloques no se puede activar. El resumen, las series, los pesos y la persistencia no cambian. El editor de bloques muestra sus integrantes seleccionados y las opciones libres en una lista sin scroll anidado; las tarjetas de ejercicios conservan su encabezado y sus detalles dentro del mismo borde. Revisión manual: abrir un bloque con nombres largos, marcar/desmarcar sus miembros, cambiar de ejercicio desplegado y probar los cuatro toggles con una pantalla estrecha.
+
+### Ciclo de vida de la sesión actual
+
+- El porcentaje de cumplimiento y el estado finalizado son independientes. Se puede finalizar manualmente desde una sesión activa o pausada, aun con series pendientes, y abrir/cerrar su resumen sin borrar las marcas.
+- El 100 % alcanzado marcando la última serie sigue finalizando automáticamente. Una sesión completa reabierta para corregir datos no se vuelve a finalizar hasta una acción de cierre o hasta volver a alcanzar el 100 % después de desmarcar.
+- Reabrir conserva el identificador de sesión, cargas, repeticiones, marcas y tiempo acumulado. El tiempo fuera de la sesión finalizada no cuenta. Los cambios de marcas y repeticiones de una sesión finalizada requieren confirmación de reapertura.
+- Nuevo entrenamiento confirma el reemplazo de la sesión actual, conserva los pesos configurados e inicia una nueva identidad. Aún no hay historial ni instantáneas independientes de las rutinas editadas: el resumen de la sesión actual usa la configuración actual de la rutina. Los datos anteriores no se archivan.
+- En Opciones, Mostrar cronómetro controla únicamente la visibilidad del tiempo; iniciar/pausar/reanudar permanecen accesibles y el registro continúa con el cronómetro oculto. La preferencia se guarda localmente y en el respaldo v2; los respaldos antiguos siguen siendo compatibles.

@@ -49,9 +49,9 @@ const Indicator = styled.span<{ $done:boolean }>`
   background:${({theme,$done})=>$done?theme.success:'transparent'}; color:${({theme})=>theme.onSuccess};
   & > svg { animation:${checkIn} ${motion.normal}ms ${motion.ease}; }
 `
-export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, showRest = true, active=false, suggestedIndex, compact=false }: {
+export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, showRest = true, active=false, suggestedIndex, compact=false, locked=false, onRequestReopen }: {
   entry:RoutineEntry; index:number; onSetCompleted:(setIndex:number)=>void; onSetUncompleted?:()=>void;
-  showRest?:boolean; active?:boolean; suggestedIndex?:number; compact?:boolean
+  showRest?:boolean; active?:boolean; suggestedIndex?:number; compact?:boolean; locked?:boolean; onRequestReopen?:()=>Promise<boolean>
 }) {
   const marks = useAppStore(state=>state.completed[entry.id])
   const records=useAppStore(state=>state.setRecords?.[entry.id])
@@ -96,20 +96,23 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
           const count=marked?row?.reps:entry.target?.type==='reps'?entry.target.count:null
           return <Cell key={setIndex}><SetButton $compact={compact} $done={marked} $next={!marked&&suggestedIndex===setIndex}
             aria-label={(name??'Ejercicio')+', serie '+(setIndex+1)+', '+(marked?'completada':'pendiente')+(count!=null?', '+count+' repeticiones':'')} aria-pressed={marked}
-            onClick={()=>{
+            onClick={async()=>{
+              if(locked&&(!onRequestReopen||!await onRequestReopen()))return
+              const before=useAppStore.getState().completed[entry.id]?.[setIndex]===true
               toggleSet(entry.id,setIndex)
-              if(!marked){ if(readHaptics()) { try { navigator.vibrate?.(35) } catch {} } onSetCompleted(setIndex) }
+              if((useAppStore.getState().completed[entry.id]?.[setIndex]===true)===before)return
+              if(!before){ if(readHaptics()) { try { navigator.vibrate?.(35) } catch {} } onSetCompleted(setIndex) }
               else {setEdit(null);onSetUncompleted?.()}
             }}>
             <Indicator $done={marked} aria-hidden="true">{marked&&<Icon name="check" width="16" height="16"/>}</Indicator>
             <span>{compact?'S':'Serie '}{setIndex+1}{compact&&count!=null?' · '+count:''}</span>
             {!compact&&count!=null&&<span>{count} rep</span>}
           </SetButton>
-          {showDetails&&marked&&row&&row.target?.type!=='time'&&<RepButton aria-label={'Editar repeticiones de serie '+(setIndex+1)} onClick={()=>setEdit(edit?.index===setIndex?null:{index:setIndex,value:String(row.reps??(entry.target?.type==='reps'?entry.target.count:0))})}><Icon name="edit" width="13" height="13"/>{row.reps===null?'Registrar rep':row.assumed?'Ajustar rep':'Rep corregidas'}</RepButton>}
+          {showDetails&&marked&&row&&row.target?.type!=='time'&&<RepButton aria-label={'Editar repeticiones de serie '+(setIndex+1)} onClick={async()=>{if(locked&&(!onRequestReopen||!await onRequestReopen()))return;setEdit(edit?.index===setIndex?null:{index:setIndex,value:String(row.reps??(entry.target?.type==='reps'?entry.target.count:0))})}}><Icon name="edit" width="13" height="13"/>{row.reps===null?'Registrar rep':row.assumed?'Ajustar rep':'Rep corregidas'}</RepButton>}
           </Cell>
         })}
       </Grid>
-      {edit&&editingRecord&&showDetails&&<RepEdit><strong>Serie {edit.index+1} · repeticiones{editingRecord.target?.type==='reps'&&editingRecord.target.perSide?' por lado':''}</strong><EditRow><TextField type="number" aria-label="Repeticiones realizadas" min={0} max={MAX_REPS} inputMode="numeric" value={edit.value} onChange={e=>setEdit({...edit,value:e.target.value})}/><Button size="small" variant="primary" disabled={!edit.value.trim()||!Number.isInteger(Number(edit.value))||Number(edit.value)<0||Number(edit.value)>MAX_REPS} onClick={()=>{setActualReps(entry.id,edit.index,Number(edit.value));setEdit(null)}}>Guardar</Button><Button size="small" onClick={()=>setEdit(null)}>Cancelar</Button></EditRow></RepEdit>}
+      {edit&&editingRecord&&showDetails&&<RepEdit><strong>Serie {edit.index+1} · repeticiones{editingRecord.target?.type==='reps'&&editingRecord.target.perSide?' por lado':''}</strong><EditRow><TextField type="number" aria-label="Repeticiones realizadas" min={0} max={MAX_REPS} inputMode="numeric" value={edit.value} onChange={e=>setEdit({...edit,value:e.target.value})}/><Button size="small" variant="primary" disabled={!edit.value.trim()||!Number.isInteger(Number(edit.value))||Number(edit.value)<0||Number(edit.value)>MAX_REPS} onClick={async()=>{if(locked&&(!onRequestReopen||!await onRequestReopen()))return;setActualReps(entry.id,edit.index,Number(edit.value));setEdit(null)}}>Guardar</Button><Button size="small" onClick={()=>setEdit(null)}>Cancelar</Button></EditRow></RepEdit>}
       {!compact&&<ProgressBar value={done/entry.sets*100} label={'Avance de '+(name??'ejercicio')}/>}
       {!compact&&showRest && <Details>Descanso: {entry.restSeconds??DEFAULT_REST_SECONDS} s</Details>}
     </Content></Collapse>

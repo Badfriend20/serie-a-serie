@@ -92,9 +92,75 @@ test('store marks a set, snapshots the load, corrects reps, finishes and resets 
     assert.equal(state.setRecords.one[0].weightKg,20);assert.equal(state.setRecords.one[0].reps,11)
     assert.equal(state.setRecords.one[1].weightKg,30)
     assert.equal(state.sessions.r.finished,true);assert.equal(w.elapsed(state.sessions.r,20000),8000)
+    const sessionId=state.sessions.r.id
     store.getState().toggleSet('one',1);state=store.getState()
-    assert.equal(state.setRecords.one[1],null);assert.equal(state.sessions.r.finished,false)
+    assert.equal(state.completed.one[1],true);assert.equal(state.sessions.r.finished,true)
+    tick=20000;store.getState().sessionAction('r','reopen')
+    store.getState().toggleSet('one',1);state=store.getState()
+    assert.equal(state.setRecords.one[1],null);assert.equal(state.sessions.r.finished,false);assert.equal(state.sessions.r.id,sessionId)
     store.getState().resetRoutineMarks('r');state=store.getState()
     assert.equal(state.setRecords.one,undefined);assert.equal(state.sessions.r,undefined);assert.equal(state.weightsKg.one,30)
   } finally {Date.now=now}
+})
+
+test('manual finish from running or paused preserves partial metrics and excludes time before reopen',()=>{
+  const progress={done:1,complete:false}
+  let s=w.transitionSession(undefined,'start',{done:0,complete:false},1000,'session-a')
+  s=w.sessionRest(s,11000,5000)
+  s=w.transitionSession(s,'finish',progress,8000)
+  assert.equal(s.finished,true);assert.equal(s.endedAt,8000);assert.equal(s.id,'session-a')
+  assert.equal(w.elapsed(s,20000),7000);assert.equal(w.restElapsed(s,20000),3000)
+  assert.equal(s.restUntil,null);assert.equal(s.restSince,null)
+  assert.equal(w.transitionSession(s,'resume',progress,12000),s)
+  assert.equal(w.transitionSession(s,'pause',progress,12000),s)
+  assert.equal(w.transitionSession(s,'finish',progress,12000),s)
+  s=w.transitionSession(s,'reopen',progress,18000)
+  assert.equal(s.id,'session-a');assert.equal(s.endedAt,null)
+  assert.equal(w.elapsed(s,23000),12000);assert.equal(w.restElapsed(s,23000),3000)
+  s=w.transitionSession(s,'pause',progress,23000)
+  s=w.transitionSession(s,'finish',progress,30000)
+  assert.equal(w.elapsed(s,40000),12000)
+})
+test('legacy complete and partial progress do not fabricate elapsed time',()=>{
+  assert.equal(w.sessionIsFinished(undefined,true),true)
+  const reopened=w.transitionSession(undefined,'reopen',{done:2,complete:true},1000,'legacy')
+  assert.equal(reopened.partial,true);assert.equal(reopened.finished,false)
+  assert.equal(w.sessionIsFinished(reopened,true),false)
+  const finished=w.transitionSession(undefined,'finish',{done:1,complete:false},2000,'legacy-partial')
+  assert.equal(finished.partial,true);assert.equal(finished.elapsedMs,0);assert.equal(finished.finished,true)
+  assert.equal(w.transitionSession(undefined,'finish',{done:0,complete:false},1000),undefined)
+})
+test('store finalizes before 100%, blocks edits, reopens same session and creates new identity on reset',()=>{
+  const store=load('store').useAppStore
+  const now=Date.now;let tick=1000;Date.now=()=>tick
+  try{
+    store.getState().importData({...base,routines:[{id:'r',name:'R',entries:[{id:'one',exerciseId:'e',sets:2}]}],completed:{},weightsKg:{one:20}})
+    store.getState().sessionAction('r','start')
+    tick=4000;store.getState().toggleSet('one',0)
+    tick=8000;store.getState().sessionAction('r','finish')
+    let s=store.getState();const sessionId=s.sessions.r.id
+    assert.ok(sessionId);assert.equal(s.sessions.r.finished,true)
+    assert.equal(w.workoutSummary(s.routines[0],s).reps,12)
+    store.getState().toggleSet('one',1);store.getState().setActualReps('one',0,9)
+    s=store.getState();assert.deepEqual(s.completed.one,[true,false]);assert.equal(s.setRecords.one[0].reps,12)
+    tick=18000;store.getState().sessionAction('r','reopen')
+    tick=23000;store.getState().toggleSet('one',1)
+    s=store.getState();assert.equal(s.sessions.r.finished,true);assert.equal(s.sessions.r.id,sessionId)
+    assert.equal(w.elapsed(s.sessions.r,30000),12000)
+    tick=30000;store.getState().sessionAction('r','reopen')
+    store.getState().setActualReps('one',1,10)
+    s=store.getState();assert.equal(s.sessions.r.finished,false);assert.equal(s.setRecords.one[1].reps,10)
+    tick=31000;store.getState().sessionAction('r','finish')
+    assert.equal(store.getState().sessions.r.finished,true)
+    store.getState().resetRoutineMarks('r');store.getState().sessionAction('r','start')
+    s=store.getState();assert.notEqual(s.sessions.r.id,sessionId);assert.equal(s.sessions.r.elapsedMs,0)
+    assert.equal(s.weightsKg.one,20);assert.equal(s.completed.one,undefined)
+  }finally{Date.now=now}
+})
+test('clock visibility is optional in v2 backups and validates false distinctly from missing',()=>{
+  const data=w.migrateWorkoutData(base)
+  const s={...settings,showSessionClock:false}
+  assert.equal(m.parseBackup(m.createBackup(data,s)).settings.showSessionClock,false)
+  assert.equal(m.parseBackup(m.createBackup(data,settings)).settings.showSessionClock,undefined)
+  assert.throws(()=>m.parseBackup(m.createBackup(data,{...s,showSessionClock:'false'})),/preferencias/)
 })

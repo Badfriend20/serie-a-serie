@@ -1,4 +1,4 @@
-type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted' | 'compact'
+type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted' | 'compact' | 'showSessionClock'
 
 const keyFor = (key: UiKey) => `serie-a-serie:ui:${key}`
 
@@ -43,3 +43,6 @@ export function subscribeUiState(listener:()=>void) {
 }
 
 export const readCompact = () => readUiState('compact') === 'true'
+
+// Existing installations keep the clock visible until the user hides it.
+export const readShowSessionClock = () => readUiState('showSessionClock') !== 'false'
