@@ -22,7 +22,7 @@ const Heading = styled.button`
   display:flex; align-items:center; gap:.6rem; min-width:0; width:100%; text-align:left; border:0; padding:0;
   background:transparent; color:${({theme})=>theme.text};
 `
-const Number = styled.span`flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:${({theme})=>theme.elevated}; color:${({theme})=>theme.muted}; font-size:.8rem;`
+const ExerciseNumber = styled.span`flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:${({theme})=>theme.elevated}; color:${({theme})=>theme.muted}; font-size:.8rem;`
 const Title = styled.span`flex:1; min-width:0; display:grid; gap:.15rem; strong { font-size:1.02rem; overflow-wrap:anywhere; }`
 const Details = styled.span`color:${({theme})=>theme.muted}; font-size:.78rem; font-weight:500; white-space:pre-wrap; overflow-wrap:anywhere;`
 const Status = styled.span<{ $state:string }>`
@@ -77,7 +77,7 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
   const editingRecord=edit?records?.[edit.index]:null
   return <Shell $state={state} $compact={compact}>
     <Heading aria-expanded={compact?!collapsed&&detailsOpen:!collapsed} onClick={()=>{if(compact){if(collapsed){setCollapsed(false);setDetailsOpen(true)}else if(complete&&detailsOpen&&autoCollapse){setCollapsed(true);setDetailsOpen(false)}else setDetailsOpen(value=>!value)}else setCollapsed(value=>!value)}}>
-      <Number aria-hidden="true">{index}</Number><Title>
+      <ExerciseNumber aria-hidden="true">{index}</ExerciseNumber><Title>
         <strong>{title??'Ejercicio eliminado'}</strong>
         <Status $state={state}>{state}{compact&&' · '+weightLabel}{compact&&showRest&&' · '+(entry.restSeconds??DEFAULT_REST_SECONDS)+' s'}</Status>
         {target&&<Details>{entry.sets} × {target}</Details>}
