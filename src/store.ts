@@ -1,4 +1,4 @@
-import { inferEntry, migrateWorkoutData, makeSetRecord, changeReps, isTarget, isKind, MAX_REPS, newSession, pauseSession, resumeSession, sessionRest, type Target, type WorkKind } from './workout'
+import { inferEntry, migrateWorkoutData, makeSetRecord, changeReps, isTarget, isKind, MAX_REPS, newSession, pauseSession, sessionRest, sessionIsFinished, transitionSession, type SessionAction, type Target, type WorkKind } from './workout'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { emptyData, getRoutineProgress, migrateWeights, pruneBlocks, getTrainingGroups, saveRoutineBlock, type RoutineBlock, type Accent, type AppData, type ThemeMode } from './model'
@@ -19,7 +19,7 @@ type AppStore = AppData & {
   setCount: (routineId: string, entryId: string, count: number) => void
   setEntryTarget: (routineId:string,entryId:string,target:Target|null,kind:WorkKind,loadMultiplier:1|2) => void
   setActualReps: (entryId:string,index:number,reps:number) => void
-  sessionAction: (routineId:string,action:'start'|'pause'|'resume'|'finish') => void
+  sessionAction: (routineId:string,action:SessionAction) => void
   setSessionRest: (routineId:string,endsAt:number|null) => void
   setEntryNote: (routineId: string, entryId: string, note: string) => void
   setEntryRest: (routineId: string, entryId: string, seconds: number | null) => void
@@ -111,7 +111,8 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     return {routines:state.routines.map(r=>r.id===routineId?{...r,entries:r.entries.map(e=>e.id===entryId?{...e,target,kind,loadMultiplier}:e)}:r)}
   }),
   setActualReps:(entryId,index,reps)=>set(state=>{
-    if(!Number.isInteger(reps)||reps<0||reps>MAX_REPS||!state.completed[entryId]?.[index])return state
+    const routine=state.routines.find(r=>r.entries.some(e=>e.id===entryId))
+    if(!routine||sessionIsFinished(state.sessions?.[routine.id],getRoutineProgress(routine,state.completed).complete)||!Number.isInteger(reps)||reps<0||reps>MAX_REPS||!state.completed[entryId]?.[index])return state
     const current=state.setRecords?.[entryId]?.[index]
     if(!current||current.target?.type==='time')return state
     const records=[...(state.setRecords?.[entryId]??[])];records[index]=changeReps(current,reps)
@@ -122,12 +123,7 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     if(!routine||!routine.entries.length)return state
     const existing=state.sessions?.[routineId],now=Date.now()
     const progress=getRoutineProgress(routine,state.completed)
-    if(progress.complete&&action!=='finish')return state
-    let next=existing
-    if(action==='start'&&!existing)next=newSession(now,progress.done>0)
-    else if(existing&&action==='pause'&&!existing.finished)next=pauseSession(existing,now)
-    else if(existing&&action==='resume')next=resumeSession(existing,now)
-    else if(existing&&action==='finish'&&!existing.finished)next=pauseSession(existing,now,true)
+    const next=transitionSession(existing,action,progress,now,existing?undefined:id())
     if(!next||next===existing)return state
     return {sessions:{...state.sessions,[routineId]:next}}
   }),
@@ -188,6 +184,8 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     const routine=state.routines.find(r=>r.entries.some(e=>e.id===entryId))
     const entry=routine?.entries.find(e=>e.id===entryId)
     if (!routine||!entry || !Number.isInteger(index)||index < 0 || index >= entry.sets) return state
+    const previousProgress=getRoutineProgress(routine,state.completed)
+    if(sessionIsFinished(state.sessions?.[routine.id],previousProgress.complete))return state
     const marks = Array.from({ length: entry.sets }, (_, n) => state.completed[entryId]?.[n] ?? false)
     marks[index] = !marks[index]
     const completed={...state.completed,[entryId]:marks}
@@ -196,10 +194,9 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     records[index]=marks[index]?makeSetRecord(entry,state.weightsKg[entryId],name):null
     const now=Date.now()
     let session=state.sessions?.[routine.id]
-    if(marks[index]&&!session)session=newSession(now,getRoutineProgress(routine,state.completed).done>0)
+    if(marks[index]&&!session)session=newSession(now,previousProgress.done>0,id())
     if(session){
-      if(getRoutineProgress(routine,completed).complete&&!session.finished)session=pauseSession(session,now,true)
-      else if(session.finished)session={...session,finished:false}
+      if(!previousProgress.complete&&getRoutineProgress(routine,completed).complete&&!session.finished)session=pauseSession(session,now,true)
     }
     return {completed,setRecords:{...state.setRecords,[entryId]:records},sessions:session?{...state.sessions,[routine.id]:session}:state.sessions}
 
