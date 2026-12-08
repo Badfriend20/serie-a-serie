@@ -3,6 +3,9 @@ import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import { getTrainingGroups, type Routine, type RoutineBlock, type BlockRestMode } from '../../model'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_NAME_LENGTH, MAX_REST_SECONDS, MIN_REST_SECONDS } from '../../config'
+import { MotionPanel } from '../atoms/MotionPanel'
+import { useReorderMotion } from '../../useReorderMotion'
+import { motion } from '../../motion'
 import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
@@ -14,7 +17,7 @@ const Choices = styled.div`display:grid; gap:.4rem; max-height:20rem; overflow:a
 const Choice = styled.label`
   display:flex; align-items:center; gap:.7rem; padding:.65rem; min-height:48px;
   border:1px solid ${({ theme }) => theme.border}; border-radius:${({ theme }) => theme.radius.sm};
-  cursor:pointer; overflow-wrap:anywhere;
+  cursor:pointer; overflow-wrap:anywhere; transition:background ${motion.fast}ms ease,border-color ${motion.fast}ms ease;
   input { flex:none; width:20px; height:20px; accent-color:${({ theme }) => theme.accentStrong}; }
   &:has(input:checked) { border-color:${({ theme }) => theme.accentStrong}; background:${({ theme }) => theme.elevated}; }
 `
@@ -82,6 +85,7 @@ function BlockForm({ routine, block, onClose }: { routine: Routine; block?: Rout
 
 export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
   const confirm = useConfirm()
+  const reorder = useReorderMotion()
   const exercises = useAppStore(state => state.exercises)
   const { setGrouped, removeBlock, moveGroup } = useAppStore.getState()
   const [editing, setEditing] = useState<string | null>(null)
@@ -93,11 +97,11 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
   const canCreate = availableCount >= 2 && blocks.length < MAX_ENTRIES_PER_ROUTINE
   const nameFor = (exerciseId: string) => exercises.find(item => item.id === exerciseId)?.name ?? 'Ejercicio eliminado'
   const active = blocks.find(block => block.id === editing)
-  if (editing === 'new' || active) return <EditorStack>
+  if (editing === 'new' || active) return <MotionPanel key="block-form"><EditorStack>
     <Button variant="quiet" onClick={() => setEditing(null)}>‹ Volver a bloques</Button>
     <BlockForm key={editing} routine={routine} block={active} onClose={() => setEditing(null)} />
-  </EditorStack>
-  return <EditorStack>
+  </EditorStack></MotionPanel>
+  return <MotionPanel key="block-list"><EditorStack>
     <EditorHeading><h2>Bloques</h2><Button variant="primary" disabled={!canCreate} onClick={() => setEditing('new')}>+ Crear bloque</Button></EditorHeading>
     <EditorNote>Un bloque permite alternar series de varios ejercicios, en lugar de terminar todas las series de uno antes de pasar al siguiente.</EditorNote>
     <EditorPanel>
@@ -128,17 +132,17 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
       </EditorPanel>
     })}
     {blocks.length > 0 && !canCreate && <EditorNote>{availableCount < 2 ? 'No quedan dos ejercicios sin agrupar. Puedes editar los bloques actuales.' : 'Se alcanzó el límite de bloques.'}</EditorNote>}
-    {ready > 0 && <EditorPanel>
+    {ready > 0 && <EditorPanel ref={reorder.ref}>
       <EditorHeading><h3>Orden al entrenar por bloques</h3><Button size="small" onClick={() => setOrdering(value => !value)} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>
       {ordering && <EditorNote>Mover un bloque mueve juntos sus ejercicios y también modifica el orden individual. No cambia series ni pesos.</EditorNote>}
-      {groups.map((group, index) => <EditorRow key={group.block?.id ?? group.entries[0].id}>
+      {groups.map((group, index) => <EditorRow key={group.block?.id ?? group.entries[0].id} data-motion-row={group.block?.id ?? group.entries[0].id}>
         <EditorIndex>{index + 1}</EditorIndex><EditorRowBody><strong>{group.entries.length >= 2 && group.block ? group.block.name : nameFor(group.entries[0].exerciseId)}</strong>
           <EditorNote>{group.entries.length >= 2 && group.block ? group.entries.length + ' ejercicios' : 'Individual'}</EditorNote></EditorRowBody>
         {ordering && <EditorActions>
-          <Button size="small" aria-label={'Subir posición ' + (index + 1)} disabled={index === 0} onClick={() => moveGroup(routine.id, group.entries[0].id, -1)}>↑</Button>
-          <Button size="small" aria-label={'Bajar posición ' + (index + 1)} disabled={index === groups.length - 1} onClick={() => moveGroup(routine.id, group.entries[0].id, 1)}>↓</Button>
+          <Button size="small" aria-label={'Subir posición ' + (index + 1)} disabled={index === 0} onClick={() => reorder.move(()=>moveGroup(routine.id, group.entries[0].id, -1))}>↑</Button>
+          <Button size="small" aria-label={'Bajar posición ' + (index + 1)} disabled={index === groups.length - 1} onClick={() => reorder.move(()=>moveGroup(routine.id, group.entries[0].id, 1))}>↓</Button>
         </EditorActions>}
       </EditorRow>)}
     </EditorPanel>}
-  </EditorStack>
+  </EditorStack></MotionPanel>
 }

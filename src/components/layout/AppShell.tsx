@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import styled from 'styled-components'
 import { usePwaUpdates } from '../../usePwaUpdates'
+import { MotionPanel } from '../atoms/MotionPanel'
+import { motion, dockIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
 import { Button } from '../atoms/Button'
 import { RoutinesPage } from '../../pages/RoutinesPage'
@@ -32,9 +34,9 @@ const Tab = styled.button<{ $active: boolean }>`
 const NavIcon = styled.span<{ $active:boolean }>`
   display:grid; place-items:center; width:56px; height:30px; border-radius:999px;
   color:${({theme,$active})=>$active?theme.onAccent:theme.muted}; background:${({theme,$active})=>$active?theme.accent:'transparent'};
-  transition:background .18s ease,color .18s ease;
+  transition:background ${motion.fast}ms ease,color ${motion.fast}ms ease; svg { transition:transform ${motion.normal}ms ${motion.ease}; transform:scale(${({$active})=>$active?1.08:1}); }
 `
-const Toast = styled.div`position:fixed; z-index:7; bottom:calc(var(--nav-bottom) + var(--rest-space, 0px) + .75rem); left:50%; transform:translateX(-50%); width:min(95%,500px); padding:1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; background:${({ theme }) => theme.surface}; color:${({ theme }) => theme.text}; border:1px solid ${({ theme }) => theme.border}; border-radius:15px; box-shadow:${({ theme }) => theme.raisedShadow};`
+const Toast = styled.div`animation:${dockIn} ${motion.normal}ms ${motion.ease}; position:fixed; z-index:7; bottom:calc(var(--nav-bottom) + var(--rest-space, 0px) + .75rem); left:50%; transform:translateX(-50%); width:min(95%,500px); padding:1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; background:${({ theme }) => theme.surface}; color:${({ theme }) => theme.text}; border:1px solid ${({ theme }) => theme.border}; border-radius:15px; box-shadow:${({ theme }) => theme.raisedShadow};`
 
 export function AppShell() {
   const [page, setPage] = useState<Page>(() => {
@@ -55,10 +57,10 @@ export function AppShell() {
           <Tab key={value} $active={page === value} aria-current={page === value ? 'page' : undefined} onClick={()=>navigate(value)}><NavIcon $active={page === value}><Icon name={value}/></NavIcon><span>{label}</span></Tab>)}
       </Nav>
       <main>
-        <div hidden={page!=='training'}><TrainingPage key={trainingRevision} onCreateRoutine={()=>navigate('routines')}/></div>
-        {page==='routines'&&<RoutinesPage/>}
-        {page==='exercises'&&<ExercisesPage/>}
-        {page==='settings'&&<SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/>}
+        <MotionPanel hidden={page!=='training'}><TrainingPage key={trainingRevision} onCreateRoutine={()=>navigate('routines')}/></MotionPanel>
+        {page==='routines'&&<MotionPanel key="routines"><RoutinesPage/></MotionPanel>}
+        {page==='exercises'&&<MotionPanel key="exercises"><ExercisesPage/></MotionPanel>}
+        {page==='settings'&&<MotionPanel key="settings"><SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/></MotionPanel>}
       </main>
       {(showUpdate || (!hasUpdate && offlineReady)) && <Toast role="status">
         <span>{showUpdate ? status === 'error' ? message : 'Hay una versión nueva disponible.' : 'Lista para usar sin conexión.'}</span>

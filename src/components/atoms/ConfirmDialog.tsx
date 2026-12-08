@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import styled from 'styled-components'
+import { motion, dialogIn } from '../../motion'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
@@ -10,7 +11,8 @@ const Dialog = styled.dialog`
   width:min(440px,calc(100% - 2rem)); max-height:85dvh; overflow:auto; padding:1.25rem;
   border:1px solid ${({theme})=>theme.border}; border-radius:${({theme})=>theme.radius.lg};
   background:${({theme})=>theme.surface}; color:${({theme})=>theme.text}; box-shadow:${({theme})=>theme.raisedShadow};
-  &::backdrop { background:#0009; }
+  &[open] { animation:${dialogIn} ${motion.normal}ms ${motion.ease}; }
+  &::backdrop { background:#0009; animation:${dialogIn} ${motion.normal}ms ease; }
   h2 { margin:.5rem 0; font-size:1.2rem; overflow-wrap:anywhere; }
   p { color:${({theme})=>theme.muted}; overflow-wrap:anywhere; }
 `

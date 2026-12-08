@@ -2,6 +2,8 @@ import { useRef, useState, useSyncExternalStore } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import { KG_PER_LB, MAX_WEIGHT_KG } from '../../config'
+import { Collapse } from '../atoms/MotionPanel'
+import { motion } from '../../motion'
 import { Icon } from '../atoms/Icon'
 import { useFeedback } from '../../useFeedback'
 import { FeedbackToast } from './FeedbackToast'
@@ -39,15 +41,15 @@ export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exe
   }
   return (
     <Shell>
-      <Disclosure type="button" aria-expanded={expanded} aria-controls={expanded ? `weight-fields-${entryId}` : undefined}
+      <Disclosure type="button" aria-expanded={expanded} aria-controls={`weight-fields-${entryId}`}
         aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} peso de ${exerciseName}`}
         onClick={() => { setExpanded(!expanded); setEditing(null) }}>
         <WeightLabel><Icon name="weight" width="18" height="18"/>
         {(expanded || weight === null) && <Label>{weight===null?'Agregar peso':'Peso'}</Label>}
         {!expanded && weight !== null && <><Summary>{display(unit==='lb'?weight/KG_PER_LB:weight)} {unit}</Summary><Label>· {display(unit==='lb'?weight:weight/KG_PER_LB)} {unit==='lb'?'kg':'lb'}</Label></>}
-        </WeightLabel><Arrow><Icon name={expanded?'chevron':'edit'} width="18" height="18"/></Arrow>
+        </WeightLabel><Arrow><Icon name={expanded?'chevron':'edit'} width="18" height="18" style={{transform:expanded?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/></Arrow>
       </Disclosure>
-      {expanded && <Fields id={`weight-fields-${entryId}`}>
+      <Collapse open={expanded} id={`weight-fields-${entryId}`}><Fields>
         <Input type="number" min="0" max={unit === 'kg' ? MAX_WEIGHT_KG : Math.round(MAX_WEIGHT_KG / KG_PER_LB * 100) / 100} step="any" inputMode="decimal"
           placeholder="—" aria-label={`Peso de ${exerciseName} en ${unit === 'kg' ? 'kilogramos' : 'libras'}`}
           value={editing ?? display(weight === null ? null : unit === 'kg' ? weight : weight / KG_PER_LB)}
@@ -60,7 +62,7 @@ export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exe
             setEditing(null)
           }} />
         {weight !== null && <Converted>≈ {display(unit === 'kg' ? weight / KG_PER_LB : weight)} {unit === 'kg' ? 'lb' : 'kg'}</Converted>}
-      </Fields>}
+      </Fields></Collapse>
       <FeedbackToast message={feedback.message}/>
     </Shell>
   )

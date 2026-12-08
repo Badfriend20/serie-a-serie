@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../store'
+import { MotionPanel } from '../components/atoms/MotionPanel'
 import { Button } from '../components/atoms/Button'
 import { Surface } from '../components/atoms/Surface'
 import { Icon } from '../components/atoms/Icon'
@@ -25,7 +26,7 @@ export function TrainingPage({onCreateRoutine}:{onCreateRoutine:()=>void}) {
           saveUiState('routine', nextId)
           setSelectedId(nextId)
         }} />
-        {activeId ? <RoutineCard key={activeId} id={activeId} /> : <Note>Elige una rutina para ver sus series.</Note>}
+        {activeId ? <MotionPanel key={activeId}><RoutineCard id={activeId} /></MotionPanel> : <Note>Elige una rutina para ver sus series.</Note>}
       </> : <Surface><Icon name="training" width="34" height="34"/><h2>Tu primer entrenamiento</h2><Note>Organiza una rutina y empieza a marcar tus series.</Note><Button variant="primary" onClick={onCreateRoutine}>Crear rutina</Button></Surface>}
     </Stack>
   )

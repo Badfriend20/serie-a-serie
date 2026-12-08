@@ -52,7 +52,7 @@ export const GlobalStyle = createGlobalStyle`
   button, input, select { font: inherit; }
   button, input, select, a { -webkit-tap-highlight-color:transparent; }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+    *, *::before, *::after, dialog::backdrop { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
   }
   button { cursor: pointer; }
   button:focus-visible, input:focus-visible, select:focus-visible {
