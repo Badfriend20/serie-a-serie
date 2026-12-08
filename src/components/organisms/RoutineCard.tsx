@@ -137,6 +137,18 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
     if(!await confirm({title:'Finalizar entrenamiento',message:done<total?'Quedan '+(total-done)+' series pendientes. Se conservará lo realizado y podrás ver el resumen o reabrir esta sesión.':'Se cerrará esta sesión y podrás consultar su resumen.',action:'Finalizar'}))return
     timer.stop();sessionAction(id,'finish');if(useAppStore.getState().sessions?.[id]?.finished)setShowSummary(true)
   }
+  const resetTraining=async(startNow:boolean)=>{
+    const title=startNow?'Nuevo entrenamiento':'Reiniciar series'
+    const message=(finalized?'Se borrará el resumen de esta sesión porque todavía no hay historial. ':'Se borrarán las marcas y repeticiones de esta sesión. ')+
+      'Los pesos configurados se conservarán. '+(startNow?'Se iniciará un entrenamiento nuevo inmediatamente.':'La rutina quedará en cero, sin iniciar un entrenamiento.')
+    if(!await confirm({title,message,action:startNow?'Iniciar nuevo':'Reiniciar',danger:true}))return
+    timer.stop()
+    resetRoutineMarks(id)
+    setLastEntry(null)
+    setShowSummary(false)
+    setCelebrating(false)
+    if(startNow)sessionAction(id,'start')
+  }
   return (
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
       <StickySummary>
@@ -180,15 +192,8 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
         </Group>
       })}</Items></> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
       <Actions>
-        <Button size="small" variant="quiet" disabled={!routine?.entries.length||(done === 0&&!session)} onClick={async () => {
-          if (await confirm({title:finalized?'Nuevo entrenamiento':'Reiniciar series',message:finalized?'Se sustituirá el resumen de esta sesión porque todavía no hay historial. Se conservarán los pesos configurados.':'Se reiniciarán las series, las repeticiones registradas y el cronómetro de esta sesión. Los pesos configurados se conservarán.',action:finalized?'Iniciar nuevo':'Reiniciar',danger:true})) {
-            resetRoutineMarks(id)
-            setLastEntry(null)
-            timer.stop()
-            setShowSummary(false)
-            if(finalized)sessionAction(id,'start')
-          }
-        }}><Icon name="refresh" width="17" height="17"/> {finalized?'Nuevo entrenamiento':'Reiniciar series'}</Button>
+        <Button size="small" variant="quiet" disabled={!routine?.entries.length||(done===0&&!session)} onClick={()=>void resetTraining(false)}><Icon name="refresh" width="17" height="17"/> Reiniciar series</Button>
+        {finalized&&<Button size="small" variant="quiet" disabled={!routine?.entries.length} onClick={()=>void resetTraining(true)}><Icon name="play" width="17" height="17"/> Nuevo entrenamiento</Button>}
         <Button size="small" variant="quiet" disabled={!hasWeights} onClick={async () => {
           if (await confirm({title:'Borrar pesos',message:'Se eliminarán los pesos configurados de esta rutina. Las series y las cargas ya registradas en esta sesión se conservarán.',action:'Borrar pesos',danger:true})) resetRoutineWeights(id)
         }}><Icon name="weight" width="17" height="17"/> Borrar pesos</Button>
