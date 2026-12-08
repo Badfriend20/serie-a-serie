@@ -21,7 +21,7 @@ export function SessionClock({session,finished,showTime=true,onAction}:{session?
   if(finished&&!showTime)return null
   return <Clock>
     {showTime&&<IconBox><Icon name="timer"/></IconBox>}
-    {showTime?<Value><small>{finished?'Tiempo registrado':running?'Tiempo de entrenamiento':session?'Entrenamiento en pausa':'Tiempo de entrenamiento'}</small><strong role="timer" aria-label="Tiempo de entrenamiento">{session?formatDuration(elapsed(session,now)):'00:00:00'}</strong>{session?.partial&&<small>Registro parcial</small>}</Value>:<Value><small>{running?'Entrenamiento en curso':session?'Entrenamiento en pausa':'Entrenamiento sin iniciar'}</small></Value>
+    {showTime?<Value><small>{finished?'Tiempo registrado':running?'Tiempo de entrenamiento':session?'Entrenamiento en pausa':'Tiempo de entrenamiento'}</small><strong role="timer" aria-label="Tiempo de entrenamiento">{session?formatDuration(elapsed(session,now)):'00:00:00'}</strong>{session?.partial&&<small>Registro parcial</small>}</Value>:<Value><small>{running?'Entrenamiento en curso':session?'Entrenamiento en pausa':'Entrenamiento sin iniciar'}</small></Value>}
     {!finished&&<Button size="small" variant={session?'secondary':'primary'} onClick={()=>onAction(!session?'start':running?'pause':'resume')} aria-label={!session?'Iniciar entrenamiento':running?'Pausar entrenamiento':'Reanudar entrenamiento'}><Icon name={running?'pause':'play'} width="17" height="17"/>{!session?'Iniciar':running?'Pausar':'Reanudar'}</Button>}
   </Clock>
 }
