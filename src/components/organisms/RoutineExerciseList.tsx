@@ -33,6 +33,8 @@ const ExerciseRow = styled.div<{ $open:boolean }>`
   transition:border-color ${motion.fast}ms ease;
 `
 const EntryDetails=styled.div`display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; min-width:0; margin-top:.65rem; padding:.75rem; border-top:1px solid ${({theme})=>theme.border}; border-radius:0 0 ${({theme})=>theme.radius.sm} ${({theme})=>theme.radius.sm}; background:${({theme})=>theme.elevated};`
+const DisclosureBody=styled.span`flex:1; min-width:0; display:grid; gap:.15rem; overflow-wrap:anywhere; strong{display:block;}`
+const DisclosureNote=styled.span`display:block; color:${({theme})=>theme.muted}; font-size:.8rem; overflow-wrap:anywhere;`
 const DetailTitle=styled.h3`margin:0; font-size:.85rem; color:${({theme})=>theme.accentStrong}; overflow-wrap:anywhere;`
 
 export function RoutineExerciseList({ routine }: { routine: Routine }) {
@@ -98,10 +100,10 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
         <Controls>
         <EditorDisclosure disabled={ordering} aria-expanded={open} aria-controls={'entry-edit-' + entry.id} onClick={() => setExpanded(open ? null : entry.id)}>
           <EditorIndex>{index + 1}</EditorIndex>
-          <EditorRowBody><strong>{label}</strong><EditorNote>{entry.sets} series{entry.target?' × '+targetLabel(entry.target):''} · {entry.restSeconds ?? DEFAULT_REST_SECONDS} s de descanso</EditorNote>
-            {entry.note && <EditorNote>{entry.note}</EditorNote>}
+          <DisclosureBody><strong>{label}</strong><DisclosureNote>{entry.sets} series{entry.target?' × '+targetLabel(entry.target):''} · {entry.restSeconds ?? DEFAULT_REST_SECONDS} s de descanso</DisclosureNote>
+            {entry.note && <DisclosureNote>{entry.note}</DisclosureNote>}
             {block && <EditorBadge>{block.name}</EditorBadge>}
-          </EditorRowBody>{!ordering && <Icon name="chevron" width="18" height="18" style={{flexShrink:0,transform:open?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>}
+          </DisclosureBody>{!ordering && <Icon name="chevron" width="18" height="18" style={{flexShrink:0,transform:open?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>}
         </EditorDisclosure>
         {ordering && <OrderButtons>
           <Button size="small" disabled={index === 0} aria-label={'Subir ' + label} onClick={() => reorder.move(()=>moveEntry(id, entry.id, -1))}>↑</Button>
