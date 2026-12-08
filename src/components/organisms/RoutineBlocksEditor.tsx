@@ -8,20 +8,22 @@ import { useReorderMotion } from '../../useReorderMotion'
 import { motion } from '../../motion'
 import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
+import { ToggleSwitch } from '../atoms/ToggleSwitch'
+import { cleanExerciseName, targetLabel } from '../../workout'
 import { TextField } from '../atoms/TextField'
 import { EditorStack, EditorNote, EditorActions, EditorHeading, EditorPanel, EditorField, EditorSelect,
   EditorRow, EditorRowBody, EditorIndex, EditorBadge } from '../molecules/routineEditorStyles'
 
-const Form = styled.form`display:grid; gap:.85rem;`
-const Choices = styled.div`display:grid; gap:.4rem; max-height:20rem; overflow:auto; padding:.2rem;`
+const Form = styled.form`display:grid; grid-template-columns:minmax(0,1fr); gap:.85rem; min-width:0;`
+const Choices = styled.div`display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; min-width:0; width:100%;`
 const Choice = styled.label`
-  display:flex; align-items:center; gap:.7rem; padding:.65rem; min-height:48px;
+  display:grid; grid-template-columns:24px minmax(0,1fr); align-items:center; gap:.65rem; padding:.65rem; min-height:56px; width:100%; min-width:0;
   border:1px solid ${({ theme }) => theme.border}; border-radius:${({ theme }) => theme.radius.sm};
   cursor:pointer; overflow-wrap:anywhere; transition:background ${motion.fast}ms ease,border-color ${motion.fast}ms ease;
-  input { flex:none; width:20px; height:20px; accent-color:${({ theme }) => theme.accentStrong}; }
+  input { margin:0; width:22px; height:22px; justify-self:center; accent-color:${({ theme }) => theme.accentStrong}; }
   &:has(input:checked) { border-color:${({ theme }) => theme.accentStrong}; background:${({ theme }) => theme.elevated}; }
 `
-const Mode = styled.div`display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; button { padding:.65rem .35rem; }`
+const ChoiceBody = styled.span`display:grid; grid-template-columns:minmax(0,1fr); gap:.15rem; min-width:0; strong {font-size:.88rem; overflow-wrap:anywhere;} small {color:${({theme})=>theme.muted}; font-size:.75rem; overflow-wrap:anywhere;}`
 const ErrorText = styled.p`margin:0; color:${({ theme }) => theme.danger}; font-size:.88rem;`
 
 function BlockForm({ routine, block, onClose }: { routine: Routine; block?: RoutineBlock; onClose: () => void }) {
@@ -35,7 +37,7 @@ function BlockForm({ routine, block, onClose }: { routine: Routine; block?: Rout
     return 'Bloque ' + number
   }
   const [name, setName] = useState(block?.name ?? suggestedName)
-  const [selected, setSelected] = useState<string[]>(block?.entryIds ?? [])
+  const [selected, setSelected] = useState<string[]>(()=>(block?.entryIds??[]).filter(id=>available.some(entry=>entry.id===id)))
   const [restMode, setRestMode] = useState<BlockRestMode>(block?.restMode ?? 'round')
   const [rest, setRest] = useState(block?.restSeconds === undefined ? '' : String(block.restSeconds))
   const [error, setError] = useState('')
@@ -60,10 +62,10 @@ function BlockForm({ routine, block, onClose }: { routine: Routine; block?: Rout
     <Form onSubmit={submit}>
       <EditorField>Nombre del bloque<TextField maxLength={MAX_NAME_LENGTH} value={name} onChange={event => setName(event.target.value)} /></EditorField>
       <div><strong>1. Elige los ejercicios</strong><EditorNote>{selected.length} seleccionados. Se necesitan dos para alternar las series.</EditorNote></div>
-      {available.length > 0 ? <Choices aria-label="Ejercicios del bloque">{available.map(entry => <Choice key={entry.id}>
+      {available.length > 0 ? <Choices role="group" aria-label="Ejercicios del bloque">{available.map(entry => <Choice key={entry.id}>
         <input type="checkbox" checked={selected.includes(entry.id)} onChange={() => toggle(entry.id)} />
-        <EditorRowBody><strong>{exercises.find(item => item.id === entry.exerciseId)?.name ?? 'Ejercicio eliminado'}</strong>
-          <EditorNote>Ejercicio {routine.entries.indexOf(entry) + 1} · {entry.sets} series</EditorNote></EditorRowBody>
+        <ChoiceBody><strong>{cleanExerciseName(exercises.find(item=>item.id===entry.exerciseId)?.name??'Ejercicio eliminado')}</strong>
+          <small>Ejercicio {routine.entries.indexOf(entry)+1} · {entry.sets} series{entry.target?' × '+targetLabel(entry.target):''}</small></ChoiceBody>
       </Choice>)}</Choices> : <EditorNote>No hay ejercicios disponibles. Agrega ejercicios a la rutina o retíralos de otro bloque.</EditorNote>}
       {occupied.size > 0 && <EditorNote>Los ejercicios de otros bloques no aparecen. Para mover uno, retíralo de su bloque actual primero.</EditorNote>}
       <div><strong>2. Configura el descanso</strong></div>
@@ -106,10 +108,7 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
     <EditorNote>Un bloque permite alternar series de varios ejercicios, en lugar de terminar todas las series de uno antes de pasar al siguiente.</EditorNote>
     <EditorPanel>
       <h3>Modalidad de entrenamiento</h3>
-      <Mode>
-        <Button variant={!routine.grouped ? 'primary' : 'secondary'} aria-pressed={!routine.grouped} onClick={() => setGrouped(routine.id, false)}>Individual</Button>
-        <Button variant={routine.grouped ? 'primary' : 'secondary'} aria-pressed={routine.grouped === true} disabled={!ready && !routine.grouped} onClick={() => setGrouped(routine.id, true)}>Por bloques</Button>
-      </Mode>
+      <div><ToggleSwitch left="Individual" right="Bloques" checked={routine.grouped===true} disabled={!ready&&!routine.grouped} label="Entrenamiento por bloques" onChange={checked=>setGrouped(routine.id,checked)}/></div>
       <EditorNote>{routine.grouped && ready ? 'Al entrenar, se alternarán los ejercicios de cada bloque.' : 'Puedes configurar bloques sin cambiar tu entrenamiento individual.'} También puedes cambiar la modalidad desde Entrenar.</EditorNote>
     </EditorPanel>
     {!blocks.length && <EditorPanel><h3>No hay bloques todavía</h3><EditorNote>{canCreate ? 'Crea un bloque seleccionando dos o más ejercicios de esta rutina.' : 'Necesitas al menos dos ejercicios disponibles para crear un bloque.'}</EditorNote>
