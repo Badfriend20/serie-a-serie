@@ -44,6 +44,8 @@ export function WorkoutSummary({routine,data,open,onClose,unit}:{routine:Routine
   const now=Date.now()
   const mass=(kg:number)=>number(unit==='lb'?kg/KG_PER_LB:kg)+' '+unit
   const metrics:{label:string;value:string;icon:IconName}[]=[
+    {label:'Cumplimiento de la rutina',value:progress.percent+'%',icon:'routines'},
+    {label:'Series pendientes',value:String(progress.total-progress.done),icon:'training'},
     {label:'Tiempo registrado'+(session?.partial?' (parcial)':''),value:session?formatDuration(elapsed(session,now)):'Sin registro',icon:'timer'},
     {label:'Series completadas',value:progress.done+'/'+progress.total,icon:'check'},
     {label:'Ejercicios completados',value:finished+'/'+routine.entries.length,icon:'training'},
@@ -54,12 +56,12 @@ export function WorkoutSummary({routine,data,open,onClose,unit}:{routine:Routine
   if(groups.length){metrics.push({label:'Bloques completados',value:finishedBlocks+'/'+groups.length,icon:'exercises'},{label:'Rondas completadas',value:rounds.filter(r=>r.complete).length+'/'+rounds.length,icon:'check'})}
   return createPortal(<Dialog ref={ref} aria-labelledby="workout-summary-title" onCancel={e=>{e.preventDefault();onClose()}}>
     <Body>
-      <Hero><Check><Icon name="check" width="44" height="44"/></Check><h2 id="workout-summary-title">¡Entrenamiento completado!</h2><span>{routine.name}</span></Hero>
+      <Hero><Check>{progress.complete?<Icon name="check" width="44" height="44"/>:<strong style={{fontSize:'1.45rem'}}>{progress.percent}%</strong>}</Check><h2 id="workout-summary-title">{progress.complete?'¡Entrenamiento completado!':'Entrenamiento finalizado'}</h2><span>{routine.name}</span><span>{progress.complete?'Rutina al 100 %':'Finalización con series pendientes'}</span></Hero>
       <Grid>{metrics.map(m=><Metric key={m.label}><Icon name={m.icon}/><strong>{m.value}</strong><small>{m.label}</small></Metric>)}</Grid>
       <Section><h3>Detalle de actividad</h3><Row><div><strong>Fuerza efectiva</strong><small>{summary.strengthSets} series registradas</small></div><strong>{mass(summary.strengthKg)}</strong></Row><Row><div><strong>Aproximaciones y calentamiento</strong><small>{summary.warmupSets} series registradas</small></div><strong>{mass(summary.warmupKg)}</strong></Row>{summary.bodyweightSets>0&&<Row><div><strong>Peso corporal</strong><small>No se imputa tu peso corporal</small></div><strong>{summary.bodyweightSets} series</strong></Row>}{summary.timedSeconds>0&&<Row><div><strong>Actividad por tiempo</strong><small>Duración programada, no medida</small></div><strong>{formatDuration(summary.timedSeconds*1000)}</strong></Row>}</Section>
       <Note>{summary.assumedSets>0?summary.assumedSets+' series usan las repeticiones objetivo como estimación. ':''}{summary.unknownSets>0?summary.unknownSets+' series sin repeticiones o registro histórico se excluyen del cálculo correspondiente. ':''}{summary.unknownLoad>0?summary.unknownLoad+' series sin carga registrada se excluyen del volumen. ':''}El volumen usa las cargas guardadas al marcar cada serie y la convención configurada; no equivale a trabajo mecánico ni gasto calórico.</Note>
-      <Section><h3>Ejercicios realizados</h3>{summary.exercises.map(e=><Row key={e.entryId}><Icon name="check" width="17" height="17"/><div style={{flex:1}}><strong>{cleanExerciseName(data.exercises.find(x=>x.id===e.exerciseId)?.name??'Ejercicio').split(' · ')[0]}</strong><small>{e.done}/{e.total} series{e.reps>0?' · '+e.reps+' rep':''}{e.missing>0?' · '+e.missing+' sin registro':''}</small><small>{e.weights.length?e.weights.map(mass).join(' / '):'Sin carga registrada'}</small></div>{e.volume>0&&<strong>{mass(e.volume)}</strong>}</Row>)}</Section>
-      <Footer><Button variant="primary" onClick={onClose}>Finalizar</Button></Footer>
+      <Section><h3>Ejercicios de la sesión</h3>{summary.exercises.map(e=><Row key={e.entryId}>{e.done===e.total?<Icon name="check" width="17" height="17"/>:<span aria-hidden="true" style={{width:17,flexShrink:0,textAlign:"center"}}>{e.done===0?"○":"◐"}</span>}<div style={{flex:1}}><strong>{cleanExerciseName(data.exercises.find(x=>x.id===e.exerciseId)?.name??'Ejercicio').split(' · ')[0]}</strong><small>{e.done===0?'No realizado':e.done===e.total?'Completado':'Parcialmente realizado'} · {e.done}/{e.total} series{e.reps>0?' · '+e.reps+' rep':''}{e.missing>0?' · '+e.missing+' sin registro':''}</small><small>{e.weights.length?e.weights.map(mass).join(' / '):'Sin carga registrada'}</small></div>{e.volume>0&&<strong>{mass(e.volume)}</strong>}</Row>)}</Section>
+      <Footer><Button variant="primary" onClick={onClose}>Cerrar resumen</Button></Footer>
     </Body>
   </Dialog>,document.body)
 }
