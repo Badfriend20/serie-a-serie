@@ -59,7 +59,7 @@ export function AppShell() {
         <MotionPanel hidden={page!=='training'}><TrainingPage visible={page==='training'} key={trainingRevision} onCreateRoutine={()=>navigate({page:'routines'})}/></MotionPanel>
         {page==='routines'&&<MotionPanel key="routines"><RoutinesPage route={route} navigate={navigate} onBack={back}/></MotionPanel>}
         {page==='exercises'&&<MotionPanel key="exercises"><ExercisesPage editId={route.editId} onEdit={id=>navigate({page:'exercises',...(id?{editId:id}:{})})} onBack={back}/></MotionPanel>}
-        {page==='settings'&&<MotionPanel key="settings"><BackButton destination="Entrenar" onClick={back}/><SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/></MotionPanel>}
+        {page==='settings'&&<MotionPanel key="settings"><div style={{marginBottom:'.85rem'}}><BackButton destination="Entrenar" onClick={back}/></div><SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/></MotionPanel>}
       </main>
       <FeedbackToast message={exitNotice?'Pulsa Atrás nuevamente para salir.':''}/>
       {(showUpdate || (!hasUpdate && offlineReady)) && <Toast role="status">
