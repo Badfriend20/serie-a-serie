@@ -52,7 +52,7 @@ export function RoutinesPage({route,navigate,onBack}:{route:Extract<Route,{page:
   }
   if (activeId) return <MotionPanel key={activeId}><RoutineEditor id={activeId} route={route} navigate={navigate} onBack={onBack} /></MotionPanel>
   return <Stack>
-    <BackButton destination="Entrenar" onClick={()=>navigate({page:'training'})}/>
+    <BackButton destination={creating||selectedId?"Mis rutinas":"Entrenar"} onClick={creating||selectedId?onBack:()=>navigate({page:'training'})}/>
     <Heading>
       <div><h1>Mis rutinas</h1><Note>{routines.length} {routines.length === 1 ? 'rutina' : 'rutinas'}</Note></div>
       <Button variant="primary" disabled={routines.length >= MAX_ROUTINES} onClick={() => navigate(creating?{page:'routines'}:{page:'routines',creating:true})}
