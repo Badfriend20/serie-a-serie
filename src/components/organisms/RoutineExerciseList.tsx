@@ -11,6 +11,7 @@ import { FeedbackToast } from '../molecules/FeedbackToast'
 import { useConfirm } from '../atoms/ConfirmDialog'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
+import { cleanExerciseName,targetLabel } from '../../workout'
 import { RoutineEntrySettings } from '../molecules/RoutineEntrySettings'
 import { EditorStack, EditorNote, EditorActions, EditorHeading, EditorPanel, EditorField,
   EditorRowBody, EditorDisclosure, EditorIndex, EditorBadge, EditorDivider } from '../molecules/routineEditorStyles'
@@ -86,13 +87,13 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
     <FeedbackToast message={feedback.message}/>
     {entries.length > 0 && <EditorPanel ref={reorder.ref}>{entries.map((entry, index) => {
       const open = expanded === entry.id
-      const label = exerciseName(entry.exerciseId)
+      const label = cleanExerciseName(exerciseName(entry.exerciseId))
       const block = blocks.find(item => item.entryIds.includes(entry.id))
       return <ExerciseRow key={entry.id} data-motion-row={entry.id}>
         <Controls>
         <EditorDisclosure disabled={ordering} aria-expanded={open} aria-controls={open ? 'entry-edit-' + entry.id : undefined} onClick={() => setExpanded(open ? null : entry.id)}>
           <EditorIndex>{index + 1}</EditorIndex>
-          <EditorRowBody><strong>{label}</strong><EditorNote>{entry.sets} series · {entry.restSeconds ?? DEFAULT_REST_SECONDS} s de descanso</EditorNote>
+          <EditorRowBody><strong>{label}</strong><EditorNote>{entry.sets} series{entry.target?' × '+targetLabel(entry.target):''} · {entry.restSeconds ?? DEFAULT_REST_SECONDS} s de descanso</EditorNote>
             {entry.note && <EditorNote>{entry.note}</EditorNote>}
             {block && <EditorBadge>{block.name}</EditorBadge>}
           </EditorRowBody>{!ordering && <span aria-hidden="true">{open ? '⌃' : '⌄'}</span>}
