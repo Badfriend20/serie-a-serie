@@ -61,7 +61,7 @@ export function AppShell() {
         {page==='exercises'&&<MotionPanel key="exercises"><ExercisesPage editId={route.editId} onEdit={id=>navigate({page:'exercises',...(id?{editId:id}:{})})} onBack={back}/></MotionPanel>}
         {page==='settings'&&<MotionPanel key="settings"><div style={{marginBottom:'.85rem'}}><BackButton destination="Entrenar" onClick={back}/></div><SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/></MotionPanel>}
       </main>
-      <FeedbackToast message={exitNotice?'Pulsa Atrás nuevamente para salir.':''}/>
+      <FeedbackToast info message={exitNotice?'Pulsa Atrás nuevamente para salir.':''}/>
       {(showUpdate || (!hasUpdate && offlineReady)) && <Toast role="status">
         <span>{showUpdate ? status === 'error' ? message : 'Hay una versión nueva disponible.' : 'Lista para usar sin conexión.'}</span>
         <Button size="small" variant="primary" disabled={isBusy} onClick={() => {
