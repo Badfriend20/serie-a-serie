@@ -22,6 +22,7 @@ export function TrainingPage({onCreateRoutine}:{onCreateRoutine:()=>void}) {
       <div><h1>Entrenar</h1><Note>Marca tus series a tu ritmo.</Note></div>
       {routines.length ? <>
         <RoutinePicker activeId={activeId} onSelect={id => {
+          if(activeId){const state=useAppStore.getState();state.sessionAction(activeId,'pause');state.setSessionRest(activeId,null)}
           const nextId = activeId === id ? '' : id
           saveUiState('routine', nextId)
           setSelectedId(nextId)
