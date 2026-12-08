@@ -69,7 +69,7 @@ export function RoutineEditor({ id,route,navigate,onBack }: { id:string;route:Ex
   const sections: [Section, string][] = [['exercises', 'Ejercicios'], ['blocks', 'Bloques'], ['settings', 'Configuración']]
   return <EditorStack>
     <Header>
-      <BackButton destination="Mis rutinas" onClick={()=>navigate({page:'routines'})}/>
+      <BackButton destination={route.detail?(section==='blocks'?'bloques':'ejercicios'):'Mis rutinas'} onClick={onBack}/>
       <h1>{routine.name}</h1>
       <EditorNote>{routine.entries.length} ejercicios · {sets} series · {blocks} {blocks === 1 ? 'bloque' : 'bloques'}</EditorNote>
       <EditorNote>Los cambios de ejercicios se guardan automáticamente.</EditorNote>
