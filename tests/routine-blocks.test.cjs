@@ -74,3 +74,15 @@ test('editing membership keeps the block ID, permits incomplete existing blocks 
   assert.equal(getRestAfterSet(incomplete, b, 0, { b:[true] }), 90)
   assert.deepEqual(incomplete.entries, routine.entries)
 })
+
+test('editing a block keeps its own checked entries and excludes members of other blocks',()=>{
+  const {getBlockSelection}=load('model')
+  const d={id:'d',exerciseId:'D',sets:2}
+  const sample={...routine,entries:[a,b,c,d],blocks:[...routine.blocks,{id:'other',name:'Otro',entryIds:['c'],restMode:'each'}]}
+  const editing=getBlockSelection(sample,'g')
+  assert.deepEqual(editing.available.map(e=>e.id),['a','b','d'])
+  assert.deepEqual(editing.initialSelected,['a','b'])
+  assert.deepEqual(getBlockSelection(sample).available.map(e=>e.id),['d'])
+  assert.deepEqual(getBlockSelection({...sample,blocks:[{...sample.blocks[0],entryIds:['a','missing','b']}]},'g').initialSelected,['a','b'])
+  assert.deepEqual(sample.blocks[0].entryIds,['a','b'])
+})
