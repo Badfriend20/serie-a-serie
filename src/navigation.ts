@@ -53,12 +53,12 @@ export function isRoute(value:unknown):value is Route{
   return (r.section===undefined||r.section==='exercises')&&(d.kind==='add'||d.kind==='order'||(d.kind==='entry'&&typeof d.id==='string'))
 }
 export const HISTORY_KEY='serie-a-serie:navigation'
-export type NavigationEntry={version:1;route:Route;guard:boolean}
+export type NavigationEntry={version:1;route:Route;guard:boolean;guarded?:boolean}
 export function readNavigationEntry(state:unknown):NavigationEntry|null{
   if(!state||typeof state!=='object')return null
   const entry=(state as Record<string,unknown>)[HISTORY_KEY]
   if(!entry||typeof entry!=='object')return null
   const e=entry as Record<string,unknown>
   if(e.version!==1||typeof e.guard!=='boolean'||!isRoute(e.route)||(e.guard&&e.route.page!=='training'))return null
-  return {version:1,route:e.route,guard:e.guard}
+  return {version:1,route:e.route,guard:e.guard,guarded:e.guarded===true||e.guard===true}
 }
