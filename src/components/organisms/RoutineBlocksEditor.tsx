@@ -8,7 +8,6 @@ import { useReorderMotion } from '../../useReorderMotion'
 import { motion } from '../../motion'
 import { useConfirm } from '../atoms/ConfirmDialog'
 import type { RoutineDetail } from '../../navigation'
-import { BackButton } from '../atoms/BackButton'
 import { Button } from '../atoms/Button'
 import { ToggleSwitch } from '../atoms/ToggleSwitch'
 import { cleanExerciseName, targetLabel } from '../../workout'
@@ -101,7 +100,6 @@ export function RoutineBlocksEditor({routine,detail,onDetail,onBack}:{routine:Ro
   const nameFor = (exerciseId: string) => exercises.find(item => item.id === exerciseId)?.name ?? 'Ejercicio eliminado'
   const active = blocks.find(block => block.id === editing)
   if (editing === 'new' || active) return <MotionPanel key="block-form"><EditorStack>
-    <BackButton destination="bloques" onClick={onBack}/>
     <BlockForm key={editing} routine={routine} block={active} onClose={onBack} />
   </EditorStack></MotionPanel>
   return <MotionPanel key="block-list"><EditorStack>
