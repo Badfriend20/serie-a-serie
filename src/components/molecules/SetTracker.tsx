@@ -40,7 +40,7 @@ const SetButton = styled.button<{ $done:boolean; $next:boolean; $compact:boolean
   &:active { transform:scale(.96); }
 `
 const Cell=styled.div`display:grid; gap:.2rem; min-width:0;`
-const RepButton=styled.button`min-height:34px; padding:.25rem; border:0; background:transparent; color:${({theme})=>theme.muted}; font-size:.75rem; display:flex; justify-content:center; align-items:center; gap:.25rem;`
+const RepButton=styled.button`min-height:44px; padding:.25rem; border:0; background:transparent; color:${({theme})=>theme.muted}; font-size:.75rem; display:flex; justify-content:center; align-items:center; gap:.25rem;`
 const RepEdit=styled.div`display:grid; gap:.4rem; padding:.55rem; border:1px solid ${({theme})=>theme.border}; border-radius:${({theme})=>theme.radius.sm}; background:${({theme})=>theme.elevated};`
 const EditRow=styled.div`display:flex; align-items:center; gap:.35rem; flex-wrap:wrap; input {width:72px;min-width:0;}`
 const Indicator = styled.span<{ $done:boolean }>`
@@ -84,7 +84,7 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
         {!collapsed && showDetails && existingDetails && <Details>{existingDetails}</Details>}
         {!collapsed && showDetails && entry.note?.trim() && <Details>{entry.note.trim()}</Details>}
       </Title><Count>{done}/{entry.sets}</Count>
-      <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
+      <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed&&showDetails?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
     </Heading>
     <Collapse open={!collapsed}><Content>
       <Collapse open={showDetails}><ExerciseWeight entryId={entry.id} exerciseName={title}/></Collapse>
@@ -94,7 +94,7 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
           const row=records?.[setIndex]
           const count=marked?row?.reps:entry.target?.type==='reps'?entry.target.count:null
           return <Cell key={setIndex}><SetButton $compact={compact} $done={marked} $next={!marked&&suggestedIndex===setIndex}
-            aria-label={name+', serie '+(setIndex+1)+', '+(marked?'completada':'pendiente')} aria-pressed={marked}
+            aria-label={(name??'Ejercicio')+', serie '+(setIndex+1)+', '+(marked?'completada':'pendiente')+(count!=null?', '+count+' repeticiones':'')} aria-pressed={marked}
             onClick={()=>{
               toggleSet(entry.id,setIndex)
               if(!marked){ if(readHaptics()) { try { navigator.vibrate?.(35) } catch {} } onSetCompleted(setIndex) }
