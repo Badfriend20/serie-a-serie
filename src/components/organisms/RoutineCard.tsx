@@ -3,8 +3,8 @@ import styled, { keyframes } from 'styled-components'
 import { useAppStore } from '../../store'
 import { SessionClock } from '../molecules/SessionClock'
 import { WorkoutSummary } from './WorkoutSummary'
-import { readCompact,readWeightUnit,saveUiState,subscribeUiState } from '../../uiState'
-import { cleanExerciseName } from '../../workout'
+import { readCompact,readShowSessionClock,readWeightUnit,saveUiState,subscribeUiState } from '../../uiState'
+import { cleanExerciseName,sessionIsFinished } from '../../workout'
 import { Button } from '../atoms/Button'
 import { ProgressBar } from '../atoms/ProgressBar'
 import { Surface } from '../atoms/Surface'
@@ -85,6 +85,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   const setRecords=useAppStore(state=>state.setRecords)
   const sessionAction=useAppStore(state=>state.sessionAction)
   const compact=useSyncExternalStore(subscribeUiState,readCompact)
+  const showClock=useSyncExternalStore(subscribeUiState,readShowSessionClock)
   const unit=useSyncExternalStore(subscribeUiState,readWeightUnit)
   const [showSummary,setShowSummary]=useState(false)
   const routines = useAppStore(state => state.routines)
@@ -105,6 +106,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   const groups = routine ? getTrainingGroups(routine) : []
   const hasBlocks = routine?.blocks?.some(block => block.entryIds.length >= 2) ?? false
   const { total, done, percent, complete } = routine ? getRoutineProgress(routine, completed) : { total: 0, done: 0, percent: 0, complete: false }
+  const finalized=sessionIsFinished(session,complete)
   const wasComplete = useRef(complete)
   const [celebrating, setCelebrating] = useState(false)
   const hasWeights = routine?.entries.some(entry => weightsKg[entry.id] !== undefined) ?? false
@@ -115,13 +117,26 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
       if (!complete) {setCelebrating(false);setShowSummary(false)}
       return
     }
-    sessionAction(id,'finish')
-    if(!visible)return
+    if(!finalized||!visible)return
     setCelebrating(true)
     const timeout = window.setTimeout(() => {setCelebrating(false);setShowSummary(true)}, window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:1800)
     return () => window.clearTimeout(timeout)
-  }, [complete,id,visible,sessionAction])
+  }, [complete,finalized,id,visible])
   useEffect(()=>{if(!visible){setShowSummary(false);setCelebrating(false)}},[visible])
+  useEffect(()=>{if(finalized)timer.stop()},[finalized])
+  const requestReopen=async()=>{
+    const current=useAppStore.getState()
+    const currentRoutine=current.routines.find(r=>r.id===id)
+    if(!currentRoutine)return false
+    if(!sessionIsFinished(current.sessions?.[id],getRoutineProgress(currentRoutine,current.completed).complete))return true
+    if(!await confirm({title:'Reabrir entrenamiento',message:'Continuarás la misma sesión. Se conservarán las series, las repeticiones, las cargas registradas y el tiempo acumulado; el tiempo entre sesiones no se suma.',action:'Reabrir'}))return false
+    sessionAction(id,'reopen');setShowSummary(false)
+    return useAppStore.getState().sessions?.[id]?.finished===false
+  }
+  const finishTraining=async()=>{
+    if(!await confirm({title:'Finalizar entrenamiento',message:done<total?'Quedan '+(total-done)+' series pendientes. Se conservará lo realizado y podrás ver el resumen o reabrir esta sesión.':'Se cerrará esta sesión y podrás consultar su resumen.',action:'Finalizar'}))return
+    timer.stop();sessionAction(id,'finish');setShowSummary(true)
+  }
   return (
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
       <StickySummary>
@@ -131,10 +146,10 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
         </Header>
         <Progress><ProgressBar value={percent} label={`Avance de ${routine?.name}`} /></Progress>
 
-        <SessionClock session={session} complete={complete} onAction={action=>sessionAction(id,action)}/>
+        <SessionClock session={session} finished={finalized} showTime={showClock} onAction={action=>sessionAction(id,action)}/>
       </StickySummary>
-      <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
-      {complete && <Completion role="status">✓ ¡Rutina completada!<Muted>{total} series · {finishedExercises} ejercicios completados.</Muted><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button></Completion>}
+      <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} showClock={showClock} onShowClock={checked=>saveUiState('showSessionClock',String(checked))} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
+      {finalized?<Completion role="status">{complete?"✓ ¡Rutina completada!":"Entrenamiento finalizado"}<Muted>{done}/{total} series · {percent}% de cumplimiento</Muted><Actions style={{marginTop:".55rem"}}><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button><Button size="small" onClick={()=>void requestReopen()}><Icon name="refresh" width="16" height="16"/> Reabrir entrenamiento</Button></Actions></Completion>:(session||done>0)&&<Actions style={{marginTop:".65rem"}}><Button size="small" onClick={()=>void finishTraining()}>Finalizar entrenamiento</Button></Actions>}
       {celebrating && <Celebration aria-hidden="true">
         <FestiveBadge>🎉 ¡Rutina completada!</FestiveBadge>
         {Array.from({ length: 12 }, (_, index) => <Confetti key={index} $index={index} />)}
@@ -150,8 +165,8 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
             ? (block.restSeconds ?? DEFAULT_REST_SECONDS) + ' s por ronda'
             : block.restMode === 'none' ? 'Sin descanso automático' : 'Descanso por serie'}</Muted></div></BlockHeader>
           <Rounds aria-label="Avance de rondas">{rounds.map(round=><Round key={round.index} $done={round.complete} $current={round.index===nextRound?.index} aria-label={'Ronda '+(round.index+1)+': '+(round.complete?'completada':'pendiente')}>{round.complete?<Icon name="check" width="17" height="17"/>:round.index+1}</Round>)}</Rounds></>}
-          {group.entries.map(entry => <SetTracker key={entry.id} entry={entry} compact={compact} index={routine.entries.indexOf(entry) + 1}
-            showRest={!block || block.restMode === 'each'} active={lastEntry===entry.id} suggestedIndex={suggestion?.entry.id===entry.id?suggestion.index:undefined} onSetUncompleted={()=>{setLastEntry(entry.id);timer.stop()}}
+          {group.entries.map(entry => <SetTracker key={entry.id} entry={entry} compact={compact} locked={finalized} onRequestReopen={requestReopen} index={routine.entries.indexOf(entry) + 1}
+            showRest={!block || block.restMode === 'each'} active={!finalized&&lastEntry===entry.id} suggestedIndex={!finalized&&suggestion?.entry.id===entry.id?suggestion.index:undefined} onSetUncompleted={()=>{setLastEntry(entry.id);timer.stop()}}
             onSetCompleted={setIndex => {
               setLastEntry(entry.id)
               const state = useAppStore.getState()
@@ -160,23 +175,25 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
               if (seconds === null) timer.stop()
               else timer.start(seconds)
             }} />)}
-          {block && nextRound && <Hint><Icon name="arrow" width="18" height="18"/>Falta {nextRound.missing.map(entry=>nameFor(entry.exerciseId)).join(', ')} para completar la ronda {nextRound.index+1}.</Hint>}
+          {block && nextRound && !finalized && <Hint><Icon name="arrow" width="18" height="18"/>Falta {nextRound.missing.map(entry=>nameFor(entry.exerciseId)).join(', ')} para completar la ronda {nextRound.index+1}.</Hint>}
           {block && !nextRound && <Hint><Icon name="check" width="18" height="18"/>Bloque completado</Hint>}
         </Group>
       })}</Items></> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
       <Actions>
         <Button size="small" variant="quiet" disabled={done === 0&&!session} onClick={async () => {
-          if (await confirm({title:'Reiniciar series',message:'Se reiniciarán las series, las repeticiones registradas y el cronómetro de esta sesión. Los pesos configurados se conservarán.',action:'Reiniciar',danger:true})) {
+          if (await confirm({title:finalized?'Nuevo entrenamiento':'Reiniciar series',message:finalized?'Se sustituirá el resumen de esta sesión porque todavía no hay historial. Se conservarán los pesos configurados.':'Se reiniciarán las series, las repeticiones registradas y el cronómetro de esta sesión. Los pesos configurados se conservarán.',action:finalized?'Iniciar nuevo':'Reiniciar',danger:true})) {
             resetRoutineMarks(id)
             setLastEntry(null)
             timer.stop()
+            setShowSummary(false)
+            if(finalized)sessionAction(id,'start')
           }
-        }}><Icon name="refresh" width="17" height="17"/> Reiniciar series</Button>
+        }}><Icon name="refresh" width="17" height="17"/> {finalized?'Nuevo entrenamiento':'Reiniciar series'}</Button>
         <Button size="small" variant="quiet" disabled={!hasWeights} onClick={async () => {
           if (await confirm({title:'Borrar pesos',message:'Se eliminarán los pesos configurados de esta rutina. Las series y las cargas ya registradas en esta sesión se conservarán.',action:'Borrar pesos',danger:true})) resetRoutineWeights(id)
         }}><Icon name="weight" width="17" height="17"/> Borrar pesos</Button>
       </Actions>
-      {routine&&complete&&visible&&<WorkoutSummary routine={routine} data={{exercises,completed,setRecords,sessions}} open={showSummary} onClose={()=>setShowSummary(false)} unit={unit}/>}
+      {routine&&finalized&&visible&&<WorkoutSummary routine={routine} data={{exercises,completed,setRecords,sessions}} open={showSummary} onClose={()=>setShowSummary(false)} unit={unit}/>}
       {timer.enabled && timer.remaining!==null && <RestTimerPlayer timer={timer} next={nextLabel}/>}
     </Surface>
   )
