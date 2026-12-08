@@ -1,3 +1,4 @@
+import { useAppStore } from './store'
 import { useEffect, useRef, useState } from 'react'
 import { TIMER_ALERT_GRACE_MS, TIMER_FINISHED_DISPLAY_MS, TIMER_TICK_MS } from './config'
 import { readTimerEnabled, readUiState, saveUiState } from './uiState'
@@ -19,6 +20,7 @@ export function useRestTimer(routineId: string) {
   const alertedAt = useRef(timer.endsAt !== null && timer.endsAt <= Date.now() ? timer.endsAt : null)
   const remaining = remainingTime(timer, now)
   const update = (next: TimerState) => {
+    useAppStore.getState().setSessionRest(routineId,next.enabled?next.endsAt:null)
     setTimer(next)
     saveUiState('timer', JSON.stringify(next))
   }
