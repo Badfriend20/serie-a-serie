@@ -127,7 +127,7 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     if(action==='start'&&!existing)next=newSession(now,progress.done>0)
     else if(existing&&action==='pause'&&!existing.finished)next=pauseSession(existing,now)
     else if(existing&&action==='resume')next=resumeSession(existing,now)
-    else if(existing&&action==='finish')next=pauseSession(existing,now,true)
+    else if(existing&&action==='finish'&&!existing.finished)next=pauseSession(existing,now,true)
     if(!next||next===existing)return state
     return {sessions:{...state.sessions,[routineId]:next}}
   }),
@@ -198,7 +198,7 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     let session=state.sessions?.[routine.id]
     if(marks[index]&&!session)session=newSession(now,getRoutineProgress(routine,state.completed).done>0)
     if(session){
-      if(getRoutineProgress(routine,completed).complete)session=pauseSession(session,now,true)
+      if(getRoutineProgress(routine,completed).complete&&!session.finished)session=pauseSession(session,now,true)
       else if(session.finished)session={...session,finished:false}
     }
     return {completed,setRecords:{...state.setRecords,[entryId]:records},sessions:session?{...state.sessions,[routine.id]:session}:state.sessions}
