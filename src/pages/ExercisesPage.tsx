@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../store'
+import { Collapse } from '../components/atoms/MotionPanel'
+import { motion } from '../motion'
 import { Icon } from '../components/atoms/Icon'
 import { useConfirm } from '../components/atoms/ConfirmDialog'
 import { Button } from '../components/atoms/Button'
@@ -10,11 +12,12 @@ import { MAX_EXERCISES, MAX_NAME_LENGTH } from '../config'
 
 const Stack = styled.div`display:grid; gap:1rem;`
 const Form = styled.form`display:flex; gap:.6rem; flex-wrap:wrap; > input { flex:1 1 230px; }`
-const Row = styled.div`display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.7rem; padding:.65rem 0; border-bottom:1px solid ${({ theme }) => theme.border}; &:last-child { border:0; }`
+const Row = styled.div<{ $open:boolean }>`display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding:.7rem; margin-bottom:.55rem; border:1px solid ${({theme,$open})=>$open?theme.accentStrong:theme.border}; border-radius:${({theme})=>theme.radius.md}; transition:border-color ${motion.fast}ms ease; &:last-child {margin-bottom:0;}`
+const RowHeader=styled.div`display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.6rem; min-width:0;`
 const Actions = styled.div`display:flex; gap:.35rem;`
 const Note = styled.p`color:${({ theme }) => theme.muted}; margin:.25rem 0;`
 const Name = styled.strong`flex:1; min-width:0; overflow-wrap:anywhere;`
-const Edit = styled.form`display:grid; gap:.5rem; width:100%;`
+const Edit = styled.form`display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; margin-top:.65rem; padding:.65rem; border-top:1px solid ${({theme})=>theme.border}; border-radius:0 0 8px 8px; background:${({theme})=>theme.elevated}; min-width:0;`
 
 export function ExercisesPage() {
   const confirm = useConfirm()
@@ -38,15 +41,24 @@ export function ExercisesPage() {
         <Button type="submit" variant="primary" disabled={!name.trim() || exercises.length >= MAX_EXERCISES}>Agregar</Button>
       </Form>
       <Surface>
-        {exercises.length ? exercises.map(exercise => <Row key={exercise.id}>
-          {editing?.id===exercise.id ? <Edit onSubmit={event=>{event.preventDefault();if(editing.name.trim()){renameExercise(exercise.id,editing.name.trim());setEditing(null)}}}><TextField autoFocus aria-label="Nuevo nombre del ejercicio" maxLength={MAX_NAME_LENGTH} value={editing.name} onChange={event=>setEditing({id:exercise.id,name:event.target.value})}/><Actions><Button variant="primary" type="submit" disabled={!editing.name.trim()}>Guardar</Button><Button onClick={()=>setEditing(null)}>Cancelar</Button></Actions></Edit> : <><Name>{exercise.name}</Name>
-          <Actions>
-            <Button size="small" onClick={()=>setEditing({id:exercise.id,name:exercise.name})}><Icon name="edit" width="16" height="16"/> Editar</Button>
-            <Button size="small" variant="danger" onClick={async () => {
-              if (await confirm({title:'Eliminar ejercicio del catálogo',message:'Se eliminará «'+exercise.name+'» de todas las rutinas y se borrarán sus marcas y pesos.',action:'Eliminar',danger:true})) removeExercise(exercise.id)
-            }}>Eliminar</Button>
-          </Actions></>}
-        </Row>) : <Note>Tu catálogo está vacío. Empieza con un ejercicio.</Note>}
+        {exercises.length ? exercises.map(exercise => {
+          const open=editing?.id===exercise.id
+          return <Row key={exercise.id} $open={open}>
+            <RowHeader><Name>{exercise.name}</Name><Actions>
+              <Button size="small" aria-expanded={open} aria-controls={'catalog-edit-'+exercise.id} onClick={()=>setEditing(open?null:{id:exercise.id,name:exercise.name})}><Icon name="edit" width="16" height="16"/> {open?'Cerrar':'Editar'}</Button>
+              <Button size="small" variant="danger" onClick={async()=>{
+                if(await confirm({title:'Eliminar ejercicio del catálogo',message:'Se eliminará «'+exercise.name+'» de todas las rutinas y se borrarán sus marcas y pesos.',action:'Eliminar',danger:true})) {removeExercise(exercise.id);if(open)setEditing(null)}
+              }}>Eliminar</Button>
+            </Actions></RowHeader>
+            <Collapse open={open} id={'catalog-edit-'+exercise.id}>
+              <Edit onSubmit={event=>{event.preventDefault();if(open&&editing.name.trim()){renameExercise(exercise.id,editing.name.trim());setEditing(null)}}}>
+                <label htmlFor={'catalog-name-'+exercise.id}>Nuevo nombre</label>
+                <TextField id={'catalog-name-'+exercise.id} maxLength={MAX_NAME_LENGTH} value={open?editing.name:exercise.name} onChange={event=>setEditing({id:exercise.id,name:event.target.value})}/>
+                <Actions><Button variant="primary" type="submit" disabled={!open||!editing.name.trim()}>Guardar</Button><Button onClick={()=>setEditing(null)}>Cancelar</Button></Actions>
+              </Edit>
+            </Collapse>
+          </Row>
+        }) : <Note>Tu catálogo está vacío. Empieza con un ejercicio.</Note>}
       </Surface>
     </Stack>
   )
