@@ -235,7 +235,8 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
 }), { name: 'serie-a-serie:v1', version: 3,
   migrate: persisted => {
     const previous = persisted as Partial<AppData>
-    return migrateWorkoutData({ ...previous, weightsKg: migrateWeights(previous.weightsKg) }) as AppStore
+    const data=migrateWorkoutData({ ...emptyData, ...previous, weightsKg: migrateWeights(previous.weightsKg) })
+    return {...data,setRecords:data.setRecords??{},sessions:data.sessions??{}}
   },
   partialize: state => ({ exercises: state.exercises, routines: state.routines, completed: state.completed, weightsKg: state.weightsKg,
     mode: state.mode, accent: state.accent, setRecords:state.setRecords, sessions:state.sessions })
