@@ -114,7 +114,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
     const justCompleted = complete && !wasComplete.current
     wasComplete.current = complete
     if (!justCompleted) {
-      if (!complete) {setCelebrating(false);setShowSummary(false)}
+      if (!finalized) {setCelebrating(false);setShowSummary(false)}
       return
     }
     if(!finalized||!visible)return
@@ -135,7 +135,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   }
   const finishTraining=async()=>{
     if(!await confirm({title:'Finalizar entrenamiento',message:done<total?'Quedan '+(total-done)+' series pendientes. Se conservará lo realizado y podrás ver el resumen o reabrir esta sesión.':'Se cerrará esta sesión y podrás consultar su resumen.',action:'Finalizar'}))return
-    timer.stop();sessionAction(id,'finish');setShowSummary(true)
+    timer.stop();sessionAction(id,'finish');if(useAppStore.getState().sessions?.[id]?.finished)setShowSummary(true)
   }
   return (
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
@@ -146,7 +146,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
         </Header>
         <Progress><ProgressBar value={percent} label={`Avance de ${routine?.name}`} /></Progress>
 
-        <SessionClock session={session} finished={finalized} showTime={showClock} onAction={action=>sessionAction(id,action)}/>
+        {total>0&&<SessionClock session={session} finished={finalized} showTime={showClock} onAction={action=>sessionAction(id,action)}/>}
       </StickySummary>
       <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} showClock={showClock} onShowClock={checked=>saveUiState('showSessionClock',String(checked))} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
       {finalized?<Completion role="status">{complete?"✓ ¡Rutina completada!":"Entrenamiento finalizado"}<Muted>{done}/{total} series · {percent}% de cumplimiento</Muted><Actions style={{marginTop:".55rem"}}><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button><Button size="small" onClick={()=>void requestReopen()}><Icon name="refresh" width="16" height="16"/> Reabrir entrenamiento</Button></Actions></Completion>:(session||done>0)&&<Actions style={{marginTop:".65rem"}}><Button size="small" onClick={()=>void finishTraining()}>Finalizar entrenamiento</Button></Actions>}
@@ -180,7 +180,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
         </Group>
       })}</Items></> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
       <Actions>
-        <Button size="small" variant="quiet" disabled={done === 0&&!session} onClick={async () => {
+        <Button size="small" variant="quiet" disabled={!routine?.entries.length||(done === 0&&!session)} onClick={async () => {
           if (await confirm({title:finalized?'Nuevo entrenamiento':'Reiniciar series',message:finalized?'Se sustituirá el resumen de esta sesión porque todavía no hay historial. Se conservarán los pesos configurados.':'Se reiniciarán las series, las repeticiones registradas y el cronómetro de esta sesión. Los pesos configurados se conservarán.',action:finalized?'Iniciar nuevo':'Reiniciar',danger:true})) {
             resetRoutineMarks(id)
             setLastEntry(null)
