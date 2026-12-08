@@ -7,6 +7,8 @@ import { MotionPanel } from '../atoms/MotionPanel'
 import { useReorderMotion } from '../../useReorderMotion'
 import { motion } from '../../motion'
 import { useConfirm } from '../atoms/ConfirmDialog'
+import type { RoutineDetail } from '../../navigation'
+import { BackButton } from '../atoms/BackButton'
 import { Button } from '../atoms/Button'
 import { ToggleSwitch } from '../atoms/ToggleSwitch'
 import { cleanExerciseName, targetLabel } from '../../workout'
@@ -84,13 +86,13 @@ function BlockForm({ routine, block, onClose }: { routine: Routine; block?: Rout
   </EditorPanel>
 }
 
-export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
+export function RoutineBlocksEditor({routine,detail,onDetail,onBack}:{routine:Routine;detail?:RoutineDetail;onDetail:(detail?:RoutineDetail)=>void;onBack:()=>void}) {
   const confirm = useConfirm()
   const reorder = useReorderMotion()
   const exercises = useAppStore(state => state.exercises)
   const { setGrouped, removeBlock, moveGroup } = useAppStore.getState()
-  const [editing, setEditing] = useState<string | null>(null)
-  const [ordering, setOrdering] = useState(false)
+  const editing=detail?.kind==='block'?detail.id:detail?.kind==='block-new'?'new':null
+  const ordering=detail?.kind==='block-order'
   const blocks = routine.blocks ?? []
   const groups = getTrainingGroups(routine, true)
   const ready = blocks.filter(block => block.entryIds.length >= 2).length
@@ -99,11 +101,11 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
   const nameFor = (exerciseId: string) => exercises.find(item => item.id === exerciseId)?.name ?? 'Ejercicio eliminado'
   const active = blocks.find(block => block.id === editing)
   if (editing === 'new' || active) return <MotionPanel key="block-form"><EditorStack>
-    <Button variant="quiet" onClick={() => setEditing(null)}>‹ Volver a bloques</Button>
-    <BlockForm key={editing} routine={routine} block={active} onClose={() => setEditing(null)} />
+    <BackButton destination="bloques" onClick={onBack}/>
+    <BlockForm key={editing} routine={routine} block={active} onClose={onBack} />
   </EditorStack></MotionPanel>
   return <MotionPanel key="block-list"><EditorStack>
-    <EditorHeading><h2>Bloques</h2><Button variant="primary" disabled={!canCreate} onClick={() => setEditing('new')}>+ Crear bloque</Button></EditorHeading>
+    <EditorHeading><h2>Bloques</h2><Button variant="primary" disabled={!canCreate} onClick={() => onDetail({kind:'block-new'})}>+ Crear bloque</Button></EditorHeading>
     <EditorNote>Un bloque permite alternar series de varios ejercicios, en lugar de terminar todas las series de uno antes de pasar al siguiente.</EditorNote>
     <EditorPanel>
       <h3>Modalidad de entrenamiento</h3>
@@ -111,7 +113,7 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
       <EditorNote>{routine.grouped && ready ? 'Al entrenar, se alternarán los ejercicios de cada bloque.' : 'Puedes configurar bloques sin cambiar tu entrenamiento individual.'} También puedes cambiar la modalidad desde Entrenar.</EditorNote>
     </EditorPanel>
     {!blocks.length && <EditorPanel><h3>No hay bloques todavía</h3><EditorNote>{canCreate ? 'Crea un bloque seleccionando dos o más ejercicios de esta rutina.' : 'Necesitas al menos dos ejercicios disponibles para crear un bloque.'}</EditorNote>
-      {canCreate && <Button onClick={() => setEditing('new')}>Crear mi primer bloque</Button>}</EditorPanel>}
+      {canCreate && <Button onClick={() => onDetail({kind:'block-new'})}>Crear mi primer bloque</Button>}</EditorPanel>}
     {blocks.map(block => {
       const members = routine.entries.filter(entry => block.entryIds.includes(entry.id))
       const rest = block.restMode === 'round' ? (block.restSeconds ?? DEFAULT_REST_SECONDS) + ' s por ronda' :
@@ -122,7 +124,7 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
         {members.map((entry, index) => <EditorRow key={entry.id}><EditorIndex>{index + 1}</EditorIndex>
           <EditorRowBody><strong>{nameFor(entry.exerciseId)}</strong><EditorNote>{entry.sets} series</EditorNote></EditorRowBody></EditorRow>)}
         <EditorActions>
-          <Button size="small" onClick={() => setEditing(block.id)}>Editar bloque</Button>
+          <Button size="small" onClick={() => onDetail({kind:'block',id:block.id})}>Editar bloque</Button>
           <Button size="small" variant="danger" onClick={async () => {
             if (await confirm({title:'Desagrupar bloque',message:'Los ejercicios, pesos y series de «'+block.name+'» se conservarán.',action:'Desagrupar'})) removeBlock(routine.id, block.id)
           }}>Desagrupar</Button>
@@ -131,7 +133,7 @@ export function RoutineBlocksEditor({ routine }: { routine: Routine }) {
     })}
     {blocks.length > 0 && !canCreate && <EditorNote>{availableCount < 2 ? 'No quedan dos ejercicios sin agrupar. Puedes editar los bloques actuales.' : 'Se alcanzó el límite de bloques.'}</EditorNote>}
     {ready > 0 && <EditorPanel ref={reorder.ref}>
-      <EditorHeading><h3>Orden al entrenar por bloques</h3><Button size="small" onClick={() => setOrdering(value => !value)} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>
+      <EditorHeading><h3>Orden al entrenar por bloques</h3><Button size="small" onClick={() => onDetail(ordering?undefined:{kind:'block-order'})} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>
       {ordering && <EditorNote>Mover un bloque mueve juntos sus ejercicios y también modifica el orden individual. No cambia series ni pesos.</EditorNote>}
       {groups.map((group, index) => <EditorRow key={group.block?.id ?? group.entries[0].id} data-motion-row={group.block?.id ?? group.entries[0].id}>
         <EditorIndex>{index + 1}</EditorIndex><EditorRowBody><strong>{group.entries.length >= 2 && group.block ? group.block.name : nameFor(group.entries[0].exerciseId)}</strong>
