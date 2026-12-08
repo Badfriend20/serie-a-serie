@@ -72,7 +72,7 @@ export function RoutineEditor({ id,route,navigate,onBack }: { id:string;route:Ex
       <BackButton destination={route.detail?(section==='blocks'?'bloques':'ejercicios'):'Mis rutinas'} onClick={onBack}/>
       <h1>{routine.name}</h1>
       <EditorNote>{routine.entries.length} ejercicios · {sets} series · {blocks} {blocks === 1 ? 'bloque' : 'bloques'}</EditorNote>
-      <EditorNote>Los cambios de ejercicios se guardan automáticamente.</EditorNote>
+      <EditorNote>{route.detail?.kind==='block'||route.detail?.kind==='block-new'?'Guarda los cambios del bloque antes de regresar.':'Los cambios de ejercicios se guardan automáticamente.'}</EditorNote>
     </Header>
     <Tabs aria-label="Editar rutina">
       {sections.map(([value, label]) => <Tab key={value} $active={section === value} aria-pressed={section === value}
