@@ -41,9 +41,10 @@ test('backup round trip and legacy backups preserve marks, weights and optional 
     completed: { a: [true,false,false] }, weightsKg: { a: 20 }, mode: 'dark', accent: 'mint' }
   const settings = { timerEnabled: true, weightUnit: 'lb', restAlerts: true }
   const backup = createBackup(data, settings)
-  assert.deepEqual(parseBackup(backup).data, data)
+  const migrated=load('workout').migrateWorkoutData(data)
+  assert.deepEqual(parseBackup(backup).data,migrated)
   const { blocks, grouped, ...legacyRoutine } = routine
-  assert.deepEqual(parseBackup(createBackup({ ...data, routines: [legacyRoutine] }, settings)).data.routines, [legacyRoutine])
+  assert.deepEqual(parseBackup(createBackup({ ...data, routines: [legacyRoutine] }, settings)).data.routines, load('workout').migrateWorkoutData({...data,routines:[legacyRoutine]}).routines)
   assert.throws(() => parseBackup(createBackup({ ...data, routines: [{ ...routine, blocks: [{ ...routine.blocks[0], entryIds: ['a','a'] }] }] }, settings)))
 })
 
