@@ -11,7 +11,7 @@ export const MAX_REPS=999
 export const MAX_TARGET_SECONDS=86400
 const record=(v:unknown):v is Record<string,unknown> => !!v&&typeof v==='object'&&!Array.isArray(v)
 const integer=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=min&&v<=max
-export const isKind=(v:unknown):v is WorkKind=>['strength','warmup','bodyweight','cardio','timed'].includes(String(v))
+export const isKind=(v:unknown):v is WorkKind=>typeof v==='string'&&['strength','warmup','bodyweight','cardio','timed'].includes(v)
 export function isTarget(v:unknown):v is Target {
   return record(v)&&((v.type==='reps'&&integer(v.count,1,MAX_REPS)&&typeof v.perSide==='boolean')||(v.type==='time'&&integer(v.seconds,1,MAX_TARGET_SECONDS)))
 }
@@ -39,7 +39,7 @@ export function inferEntry(name:string):Pick<RoutineEntry,'target'|'kind'|'loadM
   return {target,kind:inferKind(name,target),loadMultiplier:1}
 }
 export function cleanExerciseName(name:string):string {
-  return name.split('·').map(s=>s.trim()).filter((part,i)=>i===0||!repPattern.test(part)).join(' · ')
+  return name.split('·').map(s=>s.trim()).map((part,i)=>{if(i===0)return part;if(repPattern.test(part))return '';return timePattern.test(part)?part.replace(/^\d+\s*(?:[-–—]\s*\d+\s*)?(?:min(?:utos?)?|s|seg(?:undos?)?)\b\s*/i,'').trim():part}).filter(Boolean).join(' · ')
 }
 export function targetLabel(target:Target|null|undefined):string {
   if(!target)return ''
@@ -68,7 +68,7 @@ export function validSession(v:unknown):v is Session {
   const ms=(x:unknown)=>integer(x,0,Number.MAX_SAFE_INTEGER)
   const nullable=(x:unknown)=>x===null||ms(x)
   return record(v)&&ms(v.elapsedMs)&&nullable(v.runningSince)&&typeof v.finished==='boolean'&&ms(v.restMs)&&nullable(v.restSince)&&nullable(v.restUntil)&&typeof v.partial==='boolean'
-    && (!v.finished||v.runningSince===null)
+    && (!v.finished||v.runningSince===null)&& (v.restSince===null||(v.runningSince!==null&&v.restUntil!==null&&v.restUntil>=v.restSince))
 }
 export function newSession(now:number,partial=false):Session {
   return {elapsedMs:0,runningSince:now,finished:false,restMs:0,restSince:null,restUntil:null,partial}
