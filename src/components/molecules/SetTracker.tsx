@@ -29,7 +29,8 @@ const Status = styled.span<{ $state:string }>`
   font-size:.75rem; font-weight:750; color:${({theme,$state})=>$state==='Completado'?theme.success:$state==='Pendiente'?theme.muted:theme.accentStrong};
 `
 const Count = styled.span`flex:none; font-variant-numeric:tabular-nums; font-weight:750; color:${({theme})=>theme.muted};`
-const Content = styled.div`display:grid; gap:.7rem; min-width:0;`
+const Content = styled.div`display:grid; gap:.55rem; min-width:0;`
+const DetailsPanel=styled.div`display:grid; gap:.45rem; min-width:0; padding:.55rem; border-top:1px solid ${({theme})=>theme.border}; background:${({theme})=>theme.elevated}; border-radius:${({theme})=>theme.radius.sm};`
 const Grid = styled.div`display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem;`
 const SetButton = styled.button<{ $done:boolean; $next:boolean; $compact:boolean }>`
   display:flex; flex-direction:${({$compact})=>$compact?'row':'column'}; justify-content:center; align-items:center; flex-wrap:wrap; gap:.25rem; min-width:0; width:100%; min-height:${({$compact})=>$compact?'44px':'64px'}; padding:.4rem .15rem; transition:min-height ${motion.normal}ms ${motion.ease};
@@ -87,7 +88,7 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
       <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed&&showDetails?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
     </Heading>
     <Collapse open={!collapsed}><Content>
-      <Collapse open={showDetails}><ExerciseWeight entryId={entry.id} exerciseName={title}/></Collapse>
+      <Collapse open={showDetails}><DetailsPanel><ExerciseWeight entryId={entry.id} exerciseName={title}/></DetailsPanel></Collapse>
       <Grid aria-label={'Series de '+(name??'ejercicio')}>
         {Array.from({length:entry.sets},(_,setIndex)=>{
           const marked=marks?.[setIndex]===true
