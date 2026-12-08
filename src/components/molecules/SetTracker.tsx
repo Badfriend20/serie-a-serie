@@ -2,24 +2,27 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { RoutineEntry } from '../../model'
-import { DEFAULT_REST_SECONDS } from '../../config'
-import { readCollapseCompleted, readHaptics, subscribeUiState } from '../../uiState'
+import { cleanExerciseName, targetLabel, MAX_REPS } from '../../workout'
+import { Button } from '../atoms/Button'
+import { TextField } from '../atoms/TextField'
+import { DEFAULT_REST_SECONDS, KG_PER_LB } from '../../config'
+import { readCollapseCompleted, readHaptics, readWeightUnit, subscribeUiState } from '../../uiState'
 import { ExerciseWeight } from './ExerciseWeight'
 import { Collapse } from '../atoms/MotionPanel'
 import { motion, checkIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
 import { ProgressBar } from '../atoms/ProgressBar'
 
-const Shell = styled.div<{ $state:string }>`
-  display:grid; gap:.7rem; min-width:0; padding:.85rem; border-radius:${({theme})=>theme.radius.md};
+const Shell = styled.div<{ $state:string; $compact:boolean }>`
+  display:grid; gap:${({$compact})=>$compact?'.35rem':'.7rem'}; min-width:0; padding:${({$compact})=>$compact?'.5rem':'.85rem'}; border-radius:${({theme})=>theme.radius.md};
   border:1px solid ${({theme,$state})=>$state==='Completado'?theme.success:$state==='En progreso'||$state==='Siguiente'?theme.accentStrong:theme.border};
-  background:${({theme})=>theme.surface}; transition:border-color .18s ease;
+  background:${({theme})=>theme.surface}; transition:border-color .18s ease,padding ${motion.normal}ms ${motion.ease},gap ${motion.normal}ms ${motion.ease};
 `
 const Heading = styled.button`
   display:flex; align-items:center; gap:.6rem; min-width:0; width:100%; text-align:left; border:0; padding:0;
   background:transparent; color:${({theme})=>theme.text};
 `
-const Number = styled.span`flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:${({theme})=>theme.elevated}; color:${({theme})=>theme.muted}; font-size:.8rem;`
+const ExerciseNumber = styled.span`flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:10px; background:${({theme})=>theme.elevated}; color:${({theme})=>theme.muted}; font-size:.8rem;`
 const Title = styled.span`flex:1; min-width:0; display:grid; gap:.15rem; strong { font-size:1.02rem; overflow-wrap:anywhere; }`
 const Details = styled.span`color:${({theme})=>theme.muted}; font-size:.78rem; font-weight:500; white-space:pre-wrap; overflow-wrap:anywhere;`
 const Status = styled.span<{ $state:string }>`
@@ -28,64 +31,86 @@ const Status = styled.span<{ $state:string }>`
 const Count = styled.span`flex:none; font-variant-numeric:tabular-nums; font-weight:750; color:${({theme})=>theme.muted};`
 const Content = styled.div`display:grid; gap:.7rem; min-width:0;`
 const Grid = styled.div`display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem;`
-const SetButton = styled.button<{ $done:boolean; $next:boolean }>`
-  display:grid; place-items:center; align-content:center; gap:.15rem; min-width:0; min-height:64px; padding:.4rem .15rem;
+const SetButton = styled.button<{ $done:boolean; $next:boolean; $compact:boolean }>`
+  display:flex; flex-direction:${({$compact})=>$compact?'row':'column'}; justify-content:center; align-items:center; flex-wrap:wrap; gap:.25rem; min-width:0; width:100%; min-height:${({$compact})=>$compact?'44px':'64px'}; padding:.4rem .15rem; transition:min-height ${motion.normal}ms ${motion.ease};
   border:1px solid ${({theme,$done,$next})=>$done?theme.success:$next?theme.accentStrong:theme.border};
   border-radius:${({theme})=>theme.radius.md}; background:${({theme,$done})=>$done?theme.successSurface:theme.elevated};
   color:${({theme,$done})=>$done?theme.success:theme.text}; font-size:.78rem; font-weight:650;
   transition:background .18s ease, border-color .18s ease, transform .12s ease;
   &:active { transform:scale(.96); }
 `
+const Cell=styled.div`display:grid; gap:.2rem; min-width:0;`
+const RepButton=styled.button`min-height:44px; padding:.25rem; border:0; background:transparent; color:${({theme})=>theme.muted}; font-size:.75rem; display:flex; justify-content:center; align-items:center; gap:.25rem;`
+const RepEdit=styled.div`display:grid; gap:.4rem; padding:.55rem; border:1px solid ${({theme})=>theme.border}; border-radius:${({theme})=>theme.radius.sm}; background:${({theme})=>theme.elevated};`
+const EditRow=styled.div`display:flex; align-items:center; gap:.35rem; flex-wrap:wrap; input {width:72px;min-width:0;}`
 const Indicator = styled.span<{ $done:boolean }>`
   display:grid; place-items:center; width:23px; height:23px; border-radius:50%; border:2px solid ${({theme,$done})=>$done?theme.success:theme.muted};
   background:${({theme,$done})=>$done?theme.success:'transparent'}; color:${({theme})=>theme.onSuccess};
   & > svg { animation:${checkIn} ${motion.normal}ms ${motion.ease}; }
 `
-export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, showRest = true, active=false, suggestedIndex }: {
+export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, showRest = true, active=false, suggestedIndex, compact=false }: {
   entry:RoutineEntry; index:number; onSetCompleted:(setIndex:number)=>void; onSetUncompleted?:()=>void;
-  showRest?:boolean; active?:boolean; suggestedIndex?:number
+  showRest?:boolean; active?:boolean; suggestedIndex?:number; compact?:boolean
 }) {
   const marks = useAppStore(state=>state.completed[entry.id])
+  const records=useAppStore(state=>state.setRecords?.[entry.id])
+  const weight=useAppStore(state=>state.weightsKg[entry.id])
+  const unit=useSyncExternalStore(subscribeUiState,readWeightUnit)
+  const setActualReps=useAppStore(state=>state.setActualReps)
+  const [detailsOpen,setDetailsOpen]=useState(false)
+  const [edit,setEdit]=useState<{index:number;value:string}|null>(null)
   const toggleSet = useAppStore(state=>state.toggleSet)
   const name = useAppStore(state=>state.exercises.find(exercise=>exercise.id===entry.exerciseId)?.name)
-  const separator = name?.indexOf(' · ') ?? -1
-  const title = separator>0?name!.slice(0,separator):name
-  const existingDetails = separator>0?name!.slice(separator+3):''
+  const displayName=cleanExerciseName(name??'Ejercicio eliminado')
+  const separator=displayName.indexOf(' · ')
+  const title=separator>0?displayName.slice(0,separator):displayName
+  const existingDetails=separator>0?displayName.slice(separator+3):''
+  const target=targetLabel(entry.target)
+  const weightLabel=weight===undefined?'Sin peso':(Math.round((unit==='lb'?weight/KG_PER_LB:weight)*100)/100)+' '+unit
   const done = Array.from({length:entry.sets},(_,i)=>marks?.[i]===true).filter(Boolean).length
   const complete = entry.sets>0 && done===entry.sets
   const state = complete?'Completado':active||done>0?'En progreso':suggestedIndex!==undefined?'Siguiente':'Pendiente'
   const autoCollapse = useSyncExternalStore(subscribeUiState,readCollapseCompleted)
   const [collapsed,setCollapsed] = useState(()=>complete && autoCollapse)
   useEffect(()=>{setCollapsed(complete && autoCollapse)},[complete,autoCollapse])
-  return <Shell $state={state}>
-    <Heading aria-expanded={!collapsed} onClick={()=>setCollapsed(value=>!value)}>
-      <Number aria-hidden="true">{index}</Number><Title>
+  const showDetails=!compact||detailsOpen
+  const editingRecord=edit?records?.[edit.index]:null
+  return <Shell $state={state} $compact={compact}>
+    <Heading aria-expanded={compact?!collapsed&&detailsOpen:!collapsed} onClick={()=>{if(compact){if(collapsed){setCollapsed(false);setDetailsOpen(true)}else if(complete&&detailsOpen&&autoCollapse){setCollapsed(true);setDetailsOpen(false)}else setDetailsOpen(value=>!value)}else setCollapsed(value=>!value)}}>
+      <ExerciseNumber aria-hidden="true">{index}</ExerciseNumber><Title>
         <strong>{title??'Ejercicio eliminado'}</strong>
-        <Status $state={state}>{state}</Status>
-        {!collapsed && existingDetails && <Details>{existingDetails}</Details>}
-        {!collapsed && entry.note?.trim() && <Details>{entry.note.trim()}</Details>}
+        <Status $state={state}>{state}{compact&&' · '+weightLabel}{compact&&showRest&&' · '+(entry.restSeconds??DEFAULT_REST_SECONDS)+' s'}</Status>
+        {target&&<Details>{entry.sets} × {target}</Details>}
+        {!collapsed && showDetails && existingDetails && <Details>{existingDetails}</Details>}
+        {!collapsed && showDetails && entry.note?.trim() && <Details>{entry.note.trim()}</Details>}
       </Title><Count>{done}/{entry.sets}</Count>
-      <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
+      <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed&&showDetails?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
     </Heading>
     <Collapse open={!collapsed}><Content>
-      <ExerciseWeight entryId={entry.id} exerciseName={name??'ejercicio'}/>
+      <Collapse open={showDetails}><ExerciseWeight entryId={entry.id} exerciseName={title}/></Collapse>
       <Grid aria-label={'Series de '+(name??'ejercicio')}>
         {Array.from({length:entry.sets},(_,setIndex)=>{
           const marked=marks?.[setIndex]===true
-          return <SetButton key={setIndex} $done={marked} $next={!marked&&suggestedIndex===setIndex}
-            aria-label={name+', serie '+(setIndex+1)+', '+(marked?'completada':'pendiente')} aria-pressed={marked}
+          const row=records?.[setIndex]
+          const count=marked?row?.reps:entry.target?.type==='reps'?entry.target.count:null
+          return <Cell key={setIndex}><SetButton $compact={compact} $done={marked} $next={!marked&&suggestedIndex===setIndex}
+            aria-label={(name??'Ejercicio')+', serie '+(setIndex+1)+', '+(marked?'completada':'pendiente')+(count!=null?', '+count+' repeticiones':'')} aria-pressed={marked}
             onClick={()=>{
               toggleSet(entry.id,setIndex)
               if(!marked){ if(readHaptics()) { try { navigator.vibrate?.(35) } catch {} } onSetCompleted(setIndex) }
-              else onSetUncompleted?.()
+              else {setEdit(null);onSetUncompleted?.()}
             }}>
             <Indicator $done={marked} aria-hidden="true">{marked&&<Icon name="check" width="16" height="16"/>}</Indicator>
-            <span>Serie {setIndex+1}</span>
+            <span>{compact?'S':'Serie '}{setIndex+1}{compact&&count!=null?' · '+count:''}</span>
+            {!compact&&count!=null&&<span>{count} rep</span>}
           </SetButton>
+          {showDetails&&marked&&row&&row.target?.type!=='time'&&<RepButton aria-label={'Editar repeticiones de serie '+(setIndex+1)} onClick={()=>setEdit(edit?.index===setIndex?null:{index:setIndex,value:String(row.reps??(entry.target?.type==='reps'?entry.target.count:0))})}><Icon name="edit" width="13" height="13"/>{row.reps===null?'Registrar rep':row.assumed?'Ajustar rep':'Rep corregidas'}</RepButton>}
+          </Cell>
         })}
       </Grid>
-      <ProgressBar value={done/entry.sets*100} label={'Avance de '+(name??'ejercicio')}/>
-      {showRest && <Details>Descanso: {entry.restSeconds??DEFAULT_REST_SECONDS} s</Details>}
+      {edit&&editingRecord&&showDetails&&<RepEdit><strong>Serie {edit.index+1} · repeticiones{editingRecord.target?.type==='reps'&&editingRecord.target.perSide?' por lado':''}</strong><EditRow><TextField type="number" aria-label="Repeticiones realizadas" min={0} max={MAX_REPS} inputMode="numeric" value={edit.value} onChange={e=>setEdit({...edit,value:e.target.value})}/><Button size="small" variant="primary" disabled={!edit.value.trim()||!Number.isInteger(Number(edit.value))||Number(edit.value)<0||Number(edit.value)>MAX_REPS} onClick={()=>{setActualReps(entry.id,edit.index,Number(edit.value));setEdit(null)}}>Guardar</Button><Button size="small" onClick={()=>setEdit(null)}>Cancelar</Button></EditRow></RepEdit>}
+      {!compact&&<ProgressBar value={done/entry.sets*100} label={'Avance de '+(name??'ejercicio')}/>}
+      {!compact&&showRest && <Details>Descanso: {entry.restSeconds??DEFAULT_REST_SECONDS} s</Details>}
     </Content></Collapse>
   </Shell>
 }

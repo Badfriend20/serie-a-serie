@@ -9,9 +9,10 @@ import { useConfirm } from '../components/atoms/ConfirmDialog'
 import { ToggleSwitch } from '../components/atoms/ToggleSwitch'
 import { Button } from '../components/atoms/Button'
 import { Surface } from '../components/atoms/Surface'
+import { pauseSession } from '../workout'
 import { clearRestNotification } from '../restAlerts'
 import { MAX_BACKUP_BYTES } from '../config'
-import { readTimerEnabled, readUiState, readWeightUnit, saveUiState, readHaptics, readCollapseCompleted } from '../uiState'
+import { readTimerEnabled, readUiState, readWeightUnit, saveUiState, readHaptics, readCollapseCompleted, readCompact } from '../uiState'
 
 const Stack = styled.div`display:grid; gap:1rem;`
 const Group = styled.div`display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.65rem;`
@@ -38,9 +39,11 @@ export function SettingsPage({ updates, onImported }: { updates: PwaUpdates; onI
   const setAccent = useAppStore(state => state.setAccent)
   const importData = useAppStore(state => state.importData)
   const download = () => {
-    const { exercises, routines, completed, weightsKg, mode, accent } = useAppStore.getState()
-    const backup = createBackup({ exercises, routines, completed, weightsKg, mode, accent },
-      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true', haptics:readHaptics(),collapseCompleted:readCollapseCompleted() })
+    const { exercises, routines, completed, weightsKg, mode, accent, setRecords, sessions } = useAppStore.getState()
+    const now=Date.now()
+    const savedSessions=Object.fromEntries(Object.entries(sessions??{}).map(([id,s])=>[id,{...pauseSession(s,now,s.finished),restUntil:null}]))
+    const backup = createBackup({ exercises, routines, completed, weightsKg, mode, accent, setRecords, sessions:savedSessions },
+      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true', haptics:readHaptics(),collapseCompleted:readCollapseCompleted(),compact:readCompact() })
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -73,12 +76,13 @@ export function SettingsPage({ updates, onImported }: { updates: PwaUpdates; onI
     const next = prepareImport(data, current, keepCurrent)
     const choice = keepCurrent ? 'Se conservarán los pesos de ejercicios coincidentes y la apariencia actual.' : 'Se usarán los pesos y la apariencia del archivo.'
     if (!await confirm({title:'Importar respaldo',message:pending.name+': se reemplazarán las rutinas y marcas actuales. '+choice,action:'Importar',danger:true})) return
-    importData(next)
+    importData({...next,sessions:Object.fromEntries(Object.entries(next.sessions??{}).map(([id,s])=>[id,{...s,runningSince:null,restSince:null,restUntil:null,partial:s.partial||s.runningSince!==null}]))})
     const timerEnabled = keepCurrent || !settings ? readTimerEnabled() : settings.timerEnabled
     if (!keepCurrent && settings) {
       saveUiState('timerEnabled', String(settings.timerEnabled))
       saveUiState('weightUnit', settings.weightUnit)
       saveUiState('restAlerts', String(settings.restAlerts))
+      if(settings.compact!==undefined)saveUiState('compact',String(settings.compact))
       if(settings.haptics!==undefined){saveUiState('haptics',String(settings.haptics));setHaptics(settings.haptics)}
       if(settings.collapseCompleted!==undefined){saveUiState('collapseCompleted',String(settings.collapseCompleted));setCollapse(settings.collapseCompleted)}
     }

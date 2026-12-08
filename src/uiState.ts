@@ -1,4 +1,4 @@
-type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted'
+type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted' | 'compact'
 
 const keyFor = (key: UiKey) => `serie-a-serie:ui:${key}`
 
@@ -41,3 +41,5 @@ export function subscribeUiState(listener:()=>void) {
   window.addEventListener('storage',listener)
   return ()=>{window.removeEventListener('serie-a-serie:ui-change',listener);window.removeEventListener('storage',listener)}
 }
+
+export const readCompact = () => readUiState('compact') === 'true'

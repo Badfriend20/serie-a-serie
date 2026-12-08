@@ -1,6 +1,7 @@
+import { inferEntry, migrateWorkoutData, makeSetRecord, changeReps, isTarget, isKind, MAX_REPS, newSession, pauseSession, resumeSession, sessionRest, type Target, type WorkKind } from './workout'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { emptyData, migrateWeights, pruneBlocks, getTrainingGroups, saveRoutineBlock, type RoutineBlock, type Accent, type AppData, type ThemeMode } from './model'
+import { emptyData, getRoutineProgress, migrateWeights, pruneBlocks, getTrainingGroups, saveRoutineBlock, type RoutineBlock, type Accent, type AppData, type ThemeMode } from './model'
 import { MAX_ENTRIES_PER_ROUTINE, MAX_ENTRY_NOTE_LENGTH, MAX_EXERCISES, MAX_NAME_LENGTH,
   MAX_REST_SECONDS, MAX_ROUTINES, MAX_WEIGHT_KG, MIN_REST_SECONDS } from './config'
 
@@ -16,6 +17,10 @@ type AppStore = AppData & {
   removeEntry: (routineId: string, entryId: string) => void
   moveEntry: (routineId: string, entryId: string, direction: -1 | 1) => void
   setCount: (routineId: string, entryId: string, count: number) => void
+  setEntryTarget: (routineId:string,entryId:string,target:Target|null,kind:WorkKind,loadMultiplier:1|2) => void
+  setActualReps: (entryId:string,index:number,reps:number) => void
+  sessionAction: (routineId:string,action:'start'|'pause'|'resume'|'finish') => void
+  setSessionRest: (routineId:string,endsAt:number|null) => void
   setEntryNote: (routineId: string, entryId: string, note: string) => void
   setEntryRest: (routineId: string, entryId: string, seconds: number | null) => void
   setGrouped: (routineId: string, grouped: boolean) => void
@@ -37,7 +42,7 @@ type AppStore = AppData & {
 const id = () => crypto.randomUUID()
 
 export const useAppStore = create<AppStore>()(persist((set) => ({
-  ...emptyData,
+  ...emptyData, setRecords:{}, sessions:{},
   addExercise: name => set(state => state.exercises.length >= MAX_EXERCISES ? state :
     ({ exercises: [...state.exercises, { id: id(), name: name.trim() }] })),
   renameExercise: (exerciseId, name) => set(state => ({ exercises: state.exercises.map(exercise =>
@@ -48,7 +53,8 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     return {
       exercises: state.exercises.filter(exercise => exercise.id !== exerciseId), routines,
       completed: Object.fromEntries(Object.entries(state.completed).filter(([key]) => retained.has(key))),
-      weightsKg: Object.fromEntries(Object.entries(state.weightsKg).filter(([key]) => retained.has(key)))
+      weightsKg: Object.fromEntries(Object.entries(state.weightsKg).filter(([key]) => retained.has(key))),
+      setRecords:Object.fromEntries(Object.entries(state.setRecords??{}).filter(([key])=>retained.has(key)))
     }
   }),
   addRoutine: name => set(state => state.routines.length >= MAX_ROUTINES ? state :
@@ -60,11 +66,13 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     const ids = new Set(removed?.entries.map(entry => entry.id) ?? [])
     return { routines: state.routines.filter(routine => routine.id !== routineId),
       completed: Object.fromEntries(Object.entries(state.completed).filter(([key]) => !ids.has(key))),
-      weightsKg: Object.fromEntries(Object.entries(state.weightsKg).filter(([key]) => !ids.has(key))) }
+      weightsKg: Object.fromEntries(Object.entries(state.weightsKg).filter(([key]) => !ids.has(key))),
+      setRecords:Object.fromEntries(Object.entries(state.setRecords??{}).filter(([key])=>!ids.has(key))),
+      sessions:Object.fromEntries(Object.entries(state.sessions??{}).filter(([key])=>key!==routineId)) }
   }),
   addEntry: (routineId, exerciseId) => set(state => ({ routines: state.routines.map(routine =>
     routine.id === routineId && routine.entries.length < MAX_ENTRIES_PER_ROUTINE && state.exercises.some(exercise => exercise.id === exerciseId)
-      ? { ...routine, entries: [...routine.entries, { id: id(), exerciseId, sets: 3 }] } : routine) })),
+      ? { ...routine, entries: [...routine.entries, { id: id(), exerciseId, sets: 3, ...inferEntry(state.exercises.find(e=>e.id===exerciseId)?.name??'') }] } : routine) })),
   createExerciseInRoutine: (routineId, name) => set(state => {
     const trimmed = name.trim()
     if (!trimmed || trimmed.length > MAX_NAME_LENGTH || state.exercises.length >= MAX_EXERCISES ||
@@ -72,14 +80,15 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     const exerciseId = id()
     return { exercises: [...state.exercises, { id: exerciseId, name: trimmed }],
       routines: state.routines.map(routine => routine.id === routineId ? { ...routine,
-        entries: [...routine.entries, { id: id(), exerciseId, sets: 3 }] } : routine) }
+        entries: [...routine.entries, { id: id(), exerciseId, sets: 3, ...inferEntry(trimmed) }] } : routine) }
   }),
   removeEntry: (routineId, entryId) => set(state => {
     const completed = { ...state.completed }
     const weightsKg = { ...state.weightsKg }
     delete completed[entryId]
     delete weightsKg[entryId]
-    return { completed, weightsKg, routines: state.routines.map(routine => routine.id === routineId ?
+    const setRecords={...state.setRecords};delete setRecords[entryId]
+    return { completed, weightsKg, setRecords, routines: state.routines.map(routine => routine.id === routineId ?
       pruneBlocks({ ...routine, entries: routine.entries.filter(entry => entry.id !== entryId) }) : routine) }
   }),
   moveEntry: (routineId, entryId, direction) => set(state => ({ routines: state.routines.map(routine => {
@@ -94,8 +103,39 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
   setCount: (routineId, entryId, count) => set(state => ({
     routines: state.routines.map(routine => routine.id === routineId ? { ...routine,
       entries: routine.entries.map(entry => entry.id === entryId ? { ...entry, sets: count } : entry) } : routine),
-    completed: { ...state.completed, [entryId]: Array.from({ length: count }, (_, index) => state.completed[entryId]?.[index] ?? false) }
+    completed: { ...state.completed, [entryId]: Array.from({ length: count }, (_, index) => state.completed[entryId]?.[index] ?? false) },
+    setRecords:{...state.setRecords,[entryId]:Array.from({length:count},(_,i)=>state.setRecords?.[entryId]?.[i]??null)}
   })),
+  setEntryTarget:(routineId,entryId,target,kind,loadMultiplier)=>set(state=>{
+    if((target!==null&&!isTarget(target))||!isKind(kind)||(loadMultiplier!==1&&loadMultiplier!==2))return state
+    return {routines:state.routines.map(r=>r.id===routineId?{...r,entries:r.entries.map(e=>e.id===entryId?{...e,target,kind,loadMultiplier}:e)}:r)}
+  }),
+  setActualReps:(entryId,index,reps)=>set(state=>{
+    if(!Number.isInteger(reps)||reps<0||reps>MAX_REPS||!state.completed[entryId]?.[index])return state
+    const current=state.setRecords?.[entryId]?.[index]
+    if(!current||current.target?.type==='time')return state
+    const records=[...(state.setRecords?.[entryId]??[])];records[index]=changeReps(current,reps)
+    return {setRecords:{...state.setRecords,[entryId]:records}}
+  }),
+  sessionAction:(routineId,action)=>set(state=>{
+    const routine=state.routines.find(r=>r.id===routineId)
+    if(!routine||!routine.entries.length)return state
+    const existing=state.sessions?.[routineId],now=Date.now()
+    const progress=getRoutineProgress(routine,state.completed)
+    if(progress.complete&&action!=='finish')return state
+    let next=existing
+    if(action==='start'&&!existing)next=newSession(now,progress.done>0)
+    else if(existing&&action==='pause'&&!existing.finished)next=pauseSession(existing,now)
+    else if(existing&&action==='resume')next=resumeSession(existing,now)
+    else if(existing&&action==='finish'&&!existing.finished)next=pauseSession(existing,now,true)
+    if(!next||next===existing)return state
+    return {sessions:{...state.sessions,[routineId]:next}}
+  }),
+  setSessionRest:(routineId,endsAt)=>set(state=>{
+    const existing=state.sessions?.[routineId]
+    if(!existing||existing.finished)return state
+    return {sessions:{...state.sessions,[routineId]:sessionRest(existing,endsAt,Date.now())}}
+  }),
   setEntryNote: (routineId, entryId, note) => set(state => ({ routines: state.routines.map(routine =>
     routine.id === routineId ? { ...routine, entries: routine.entries.map(entry =>
       entry.id === entryId ? { ...entry, note: note.slice(0, MAX_ENTRY_NOTE_LENGTH) } : entry) } : routine) })),
@@ -145,11 +185,24 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     return { ...routine, entries: groups.flatMap(group => group.entries) }
   }) })),
   toggleSet: (entryId, index) => set(state => {
-    const entry = state.routines.flatMap(routine => routine.entries).find(item => item.id === entryId)
-    if (!entry || index < 0 || index >= entry.sets) return state
+    const routine=state.routines.find(r=>r.entries.some(e=>e.id===entryId))
+    const entry=routine?.entries.find(e=>e.id===entryId)
+    if (!routine||!entry || !Number.isInteger(index)||index < 0 || index >= entry.sets) return state
     const marks = Array.from({ length: entry.sets }, (_, n) => state.completed[entryId]?.[n] ?? false)
     marks[index] = !marks[index]
-    return { completed: { ...state.completed, [entryId]: marks } }
+    const completed={...state.completed,[entryId]:marks}
+    const name=state.exercises.find(e=>e.id===entry.exerciseId)?.name??''
+    const records=Array.from({length:entry.sets},(_,i)=>state.setRecords?.[entryId]?.[i]??null)
+    records[index]=marks[index]?makeSetRecord(entry,state.weightsKg[entryId],name):null
+    const now=Date.now()
+    let session=state.sessions?.[routine.id]
+    if(marks[index]&&!session)session=newSession(now,getRoutineProgress(routine,state.completed).done>0)
+    if(session){
+      if(getRoutineProgress(routine,completed).complete&&!session.finished)session=pauseSession(session,now,true)
+      else if(session.finished)session={...session,finished:false}
+    }
+    return {completed,setRecords:{...state.setRecords,[entryId]:records},sessions:session?{...state.sessions,[routine.id]:session}:state.sessions}
+
   }),
   setWeightKg: (entryId, weight) => set(state => {
     const entry = state.routines.flatMap(routine => routine.entries).find(item => item.id === entryId)
@@ -165,7 +218,9 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
     state.routines.find(routine => routine.id === routineId)?.entries.forEach(entry => {
       delete completed[entry.id]
     })
-    return { completed }
+    const setRecords={...state.setRecords};const sessions={...state.sessions}
+    state.routines.find(r=>r.id===routineId)?.entries.forEach(e=>delete setRecords[e.id]);delete sessions[routineId]
+    return { completed,setRecords,sessions }
   }),
   resetRoutineWeights: routineId => set(state => {
     const weightsKg = { ...state.weightsKg }
@@ -176,12 +231,13 @@ export const useAppStore = create<AppStore>()(persist((set) => ({
   }),
   setMode: mode => set({ mode }),
   setAccent: accent => set({ accent }),
-  importData: data => set(data)
-}), { name: 'serie-a-serie:v1', version: 2,
+  importData: data => set(migrateWorkoutData(data))
+}), { name: 'serie-a-serie:v1', version: 3,
   migrate: persisted => {
     const previous = persisted as Partial<AppData>
-    return { ...previous, weightsKg: migrateWeights(previous.weightsKg) } as AppStore
+    const data=migrateWorkoutData({ ...emptyData, ...previous, weightsKg: migrateWeights(previous.weightsKg) })
+    return {...data,setRecords:data.setRecords??{},sessions:data.sessions??{}}
   },
   partialize: state => ({ exercises: state.exercises, routines: state.routines, completed: state.completed, weightsKg: state.weightsKg,
-    mode: state.mode, accent: state.accent })
+    mode: state.mode, accent: state.accent, setRecords:state.setRecords, sessions:state.sessions })
 }))

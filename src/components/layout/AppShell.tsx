@@ -57,7 +57,7 @@ export function AppShell() {
           <Tab key={value} $active={page === value} aria-current={page === value ? 'page' : undefined} onClick={()=>navigate(value)}><NavIcon $active={page === value}><Icon name={value}/></NavIcon><span>{label}</span></Tab>)}
       </Nav>
       <main>
-        <MotionPanel hidden={page!=='training'}><TrainingPage key={trainingRevision} onCreateRoutine={()=>navigate('routines')}/></MotionPanel>
+        <MotionPanel hidden={page!=='training'}><TrainingPage visible={page==='training'} key={trainingRevision} onCreateRoutine={()=>navigate('routines')}/></MotionPanel>
         {page==='routines'&&<MotionPanel key="routines"><RoutinesPage/></MotionPanel>}
         {page==='exercises'&&<MotionPanel key="exercises"><ExercisesPage/></MotionPanel>}
         {page==='settings'&&<MotionPanel key="settings"><SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/></MotionPanel>}
