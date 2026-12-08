@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import styled, { keyframes } from 'styled-components'
 import { useAppStore } from '../../store'
+import { SessionClock } from '../molecules/SessionClock'
+import { WorkoutSummary } from './WorkoutSummary'
+import { readCompact,readWeightUnit,saveUiState,subscribeUiState } from '../../uiState'
+import { cleanExerciseName } from '../../workout'
 import { Button } from '../atoms/Button'
 import { ProgressBar } from '../atoms/ProgressBar'
 import { Surface } from '../atoms/Surface'
@@ -57,11 +61,11 @@ const Confetti = styled.span<{ $index: number }>`
   animation:${burst} 1.5s ease-out ${({ $index }) => $index % 4 * .04}s both;
 `
 const Actions = styled.div`display:flex; flex-wrap:wrap; gap:.45rem; margin-top:1.1rem;`
-const Items = styled.div`display:grid; gap:1rem; margin-top:1.2rem;`
-const Item = styled.div`min-width:0;`
+const Items = styled.div<{ $compact:boolean }>`display:grid; gap:${({$compact})=>$compact?'.55rem':'1rem'}; margin-top:.75rem; transition:gap ${motion.normal}ms ${motion.ease};`
+const Item = styled.div<{ $compact?:boolean }>`min-width:0;`
 
-const Block = styled.section`
-  display:grid; gap:.75rem; padding:.75rem; border:1px solid ${({ theme }) => theme.accentStrong};
+const Block = styled.section<{ $compact?:boolean }>`
+  display:grid; gap:${({$compact})=>$compact?'.45rem':'.75rem'}; padding:${({$compact})=>$compact?'.5rem':'.75rem'}; border:1px solid ${({ theme }) => theme.accentStrong};
   border-radius:15px; background:${({ theme }) => theme.surface};
 `
 const BlockTitle = styled.h3`margin:0; font-size:1rem; overflow-wrap:anywhere;`
@@ -76,7 +80,14 @@ const Round = styled.span<{ $done:boolean; $current:boolean }>`
 const Hint = styled.p`display:flex; align-items:center; gap:.4rem; margin:0; color:${({theme})=>theme.muted}; font-size:.83rem; overflow-wrap:anywhere; svg { flex:none; }`
 const Mode = styled.div`display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem;`
 
-export function RoutineCard({ id }: { id: string }) {
+export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean }) {
+  const session=useAppStore(state=>state.sessions?.[id])
+  const sessions=useAppStore(state=>state.sessions)
+  const setRecords=useAppStore(state=>state.setRecords)
+  const sessionAction=useAppStore(state=>state.sessionAction)
+  const compact=useSyncExternalStore(subscribeUiState,readCompact)
+  const unit=useSyncExternalStore(subscribeUiState,readWeightUnit)
+  const [showSummary,setShowSummary]=useState(false)
   const routines = useAppStore(state => state.routines)
   const routine = routines.find(item => item.id === id)
   const completed = useAppStore(state => state.completed)
@@ -88,7 +99,7 @@ export function RoutineCard({ id }: { id: string }) {
   const exercises = useAppStore(state=>state.exercises)
   const [lastEntry,setLastEntry] = useState<string|null>(null)
   const suggestion = routine ? getSuggestedSet(routine,completed,lastEntry) : null
-  const nameFor = (exerciseId:string) => exercises.find(item=>item.id===exerciseId)?.name ?? 'Ejercicio'
+  const nameFor = (exerciseId:string) => cleanExerciseName(exercises.find(item=>item.id===exerciseId)?.name ?? 'Ejercicio').split(' · ')[0]
   const nextLabel = suggestion ? nameFor(suggestion.entry.exerciseId)+' · Serie '+(suggestion.index+1) : null
   const finishedExercises = routine?.entries.filter(entry=>entryDone(entry,completed)===entry.sets).length ?? 0
   const setGrouped = useAppStore(state => state.setGrouped)
@@ -102,13 +113,16 @@ export function RoutineCard({ id }: { id: string }) {
     const justCompleted = complete && !wasComplete.current
     wasComplete.current = complete
     if (!justCompleted) {
-      if (!complete) setCelebrating(false)
+      if (!complete) {setCelebrating(false);setShowSummary(false)}
       return
     }
+    sessionAction(id,'finish')
+    if(!visible)return
     setCelebrating(true)
-    const timeout = window.setTimeout(() => setCelebrating(false), 1800)
+    const timeout = window.setTimeout(() => {setCelebrating(false);setShowSummary(true)}, window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:1800)
     return () => window.clearTimeout(timeout)
-  }, [complete])
+  }, [complete,id,visible,sessionAction])
+  useEffect(()=>{if(!visible)setShowSummary(false)},[visible])
   return (
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
       <StickySummary>
@@ -118,27 +132,28 @@ export function RoutineCard({ id }: { id: string }) {
         </Header>
         <Progress><ProgressBar value={percent} label={`Avance de ${routine?.name}`} /></Progress>
 
+        <SessionClock session={session} complete={complete} onAction={action=>sessionAction(id,action)}/>
       </StickySummary>
       <div style={{marginTop:'.8rem'}}><RestTimerControls timer={timer}/></div>
-      {complete && <Completion role="status">✓ ¡Rutina completada!<Muted>{total} series · {finishedExercises} ejercicios completados.</Muted></Completion>}
+      {complete && <Completion role="status">✓ ¡Rutina completada!<Muted>{total} series · {finishedExercises} ejercicios completados.</Muted><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button></Completion>}
       {celebrating && <Celebration aria-hidden="true">
         <FestiveBadge>🎉 ¡Rutina completada!</FestiveBadge>
         {Array.from({ length: 12 }, (_, index) => <Confetti key={index} $index={index} />)}
       </Celebration>}
       {hasBlocks && <Mode><strong>Modalidad</strong><ToggleSwitch left="Individual" right="Por bloques" checked={routine?.grouped === true}
         label="Entrenamiento por bloques" onChange={checked => { timer.stop(); setGrouped(id, checked) }} /></Mode>}
-      {routine?.entries.length ? <Items>{groups.map(group => {
+      {routine?.entries.length ? <><Mode style={{justifyContent:'space-between'}}><strong>Ejercicios</strong><Button aria-label="Cambiar vista de entrenamiento" aria-pressed={compact} size="small" onClick={()=>saveUiState('compact',String(!compact))}><Icon name="routines" width="17" height="17"/>{compact?'Compacto':'Detallado'}<Icon name="chevron" width="15" height="15"/></Button></Mode><Items $compact={compact}>{groups.map(group => {
         const block = group.entries.length >= 2 ? group.block : undefined
         const rounds = getRoundStates(group.entries,completed)
         const doneRounds = rounds.filter(round=>round.complete).length
         const nextRound = rounds.find(round=>!round.complete)
         const Group = block ? Block : Item
-        return <Group key={block?.id ?? group.entries[0].id}>
+        return <Group key={block?.id ?? group.entries[0].id} $compact={compact}>
           {block && <><BlockHeader><Icon name="exercises"/><div><BlockTitle>{block.name}</BlockTitle><Muted>{doneRounds} de {rounds.length} rondas · {block.restMode === 'round'
             ? (block.restSeconds ?? DEFAULT_REST_SECONDS) + ' s por ronda'
             : block.restMode === 'none' ? 'Sin descanso automático' : 'Descanso por serie'}</Muted></div></BlockHeader>
           <Rounds aria-label="Avance de rondas">{rounds.map(round=><Round key={round.index} $done={round.complete} $current={round.index===nextRound?.index} aria-label={'Ronda '+(round.index+1)+': '+(round.complete?'completada':'pendiente')}>{round.complete?<Icon name="check" width="17" height="17"/>:round.index+1}</Round>)}</Rounds></>}
-          {group.entries.map(entry => <SetTracker key={entry.id} entry={entry} index={routine.entries.indexOf(entry) + 1}
+          {group.entries.map(entry => <SetTracker key={entry.id} entry={entry} compact={compact} index={routine.entries.indexOf(entry) + 1}
             showRest={!block || block.restMode === 'each'} active={lastEntry===entry.id} suggestedIndex={suggestion?.entry.id===entry.id?suggestion.index:undefined} onSetUncompleted={()=>{setLastEntry(entry.id);timer.stop()}}
             onSetCompleted={setIndex => {
               setLastEntry(entry.id)
@@ -151,9 +166,9 @@ export function RoutineCard({ id }: { id: string }) {
           {block && nextRound && <Hint><Icon name="arrow" width="18" height="18"/>Falta {nextRound.missing.map(entry=>nameFor(entry.exerciseId)).join(', ')} para completar la ronda {nextRound.index+1}.</Hint>}
           {block && !nextRound && <Hint><Icon name="check" width="18" height="18"/>Bloque completado</Hint>}
         </Group>
-      })}</Items> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
+      })}</Items></> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
       <Actions>
-        <Button size="small" variant="quiet" disabled={done === 0} onClick={async () => {
+        <Button size="small" variant="quiet" disabled={done === 0&&!session} onClick={async () => {
           if (await confirm({title:'Reiniciar series',message:'Se borrarán las marcas completadas de esta rutina. Los pesos se conservarán.',action:'Reiniciar',danger:true})) {
             resetRoutineMarks(id)
             setLastEntry(null)
@@ -164,6 +179,7 @@ export function RoutineCard({ id }: { id: string }) {
           if (await confirm({title:'Borrar pesos',message:'Se eliminarán los pesos de esta rutina. Las series completadas se conservarán.',action:'Borrar pesos',danger:true})) resetRoutineWeights(id)
         }}><Icon name="weight" width="17" height="17"/> Borrar pesos</Button>
       </Actions>
+      {routine&&complete&&visible&&<WorkoutSummary routine={routine} data={{exercises,completed,setRecords,sessions}} open={showSummary} onClose={()=>setShowSummary(false)} unit={unit}/>}
       {timer.enabled && timer.remaining!==null && <RestTimerPlayer timer={timer} next={nextLabel}/>}
     </Surface>
   )
