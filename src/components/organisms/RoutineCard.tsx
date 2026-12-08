@@ -122,7 +122,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
     const timeout = window.setTimeout(() => {setCelebrating(false);setShowSummary(true)}, window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:1800)
     return () => window.clearTimeout(timeout)
   }, [complete,id,visible,sessionAction])
-  useEffect(()=>{if(!visible)setShowSummary(false)},[visible])
+  useEffect(()=>{if(!visible){setShowSummary(false);setCelebrating(false)}},[visible])
   return (
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
       <StickySummary>
@@ -169,14 +169,14 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
       })}</Items></> : <Muted>Sin ejercicios. Agrégalos en la pestaña Rutinas.</Muted>}
       <Actions>
         <Button size="small" variant="quiet" disabled={done === 0&&!session} onClick={async () => {
-          if (await confirm({title:'Reiniciar series',message:'Se borrarán las marcas completadas de esta rutina. Los pesos se conservarán.',action:'Reiniciar',danger:true})) {
+          if (await confirm({title:'Reiniciar series',message:'Se reiniciarán las series, las repeticiones registradas y el cronómetro de esta sesión. Los pesos configurados se conservarán.',action:'Reiniciar',danger:true})) {
             resetRoutineMarks(id)
             setLastEntry(null)
             timer.stop()
           }
         }}><Icon name="refresh" width="17" height="17"/> Reiniciar series</Button>
         <Button size="small" variant="quiet" disabled={!hasWeights} onClick={async () => {
-          if (await confirm({title:'Borrar pesos',message:'Se eliminarán los pesos de esta rutina. Las series completadas se conservarán.',action:'Borrar pesos',danger:true})) resetRoutineWeights(id)
+          if (await confirm({title:'Borrar pesos',message:'Se eliminarán los pesos configurados de esta rutina. Las series y las cargas ya registradas en esta sesión se conservarán.',action:'Borrar pesos',danger:true})) resetRoutineWeights(id)
         }}><Icon name="weight" width="17" height="17"/> Borrar pesos</Button>
       </Actions>
       {routine&&complete&&visible&&<WorkoutSummary routine={routine} data={{exercises,completed,setRecords,sessions}} open={showSummary} onClose={()=>setShowSummary(false)} unit={unit}/>}
