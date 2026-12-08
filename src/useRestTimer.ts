@@ -16,6 +16,7 @@ export function useRestTimer(routineId: string) {
   const [now, setNow] = useState(() => Date.now())
   const [alertsEnabled, setAlertsEnabled] = useState(() => readUiState('restAlerts') === 'true' &&
     'Notification' in window && Notification.permission === 'granted')
+  const [alertsPending,setAlertsPending]=useState(false)
   const [alertMessage, setAlertMessage] = useState('')
   const alertedAt = useRef(timer.endsAt !== null && timer.endsAt <= Date.now() ? timer.endsAt : null)
   const remaining = remainingTime(timer, now)
@@ -63,8 +64,10 @@ export function useRestTimer(routineId: string) {
     alertsEnabled,
     alertMessage,
     alertsAvailable: 'Notification' in window && 'serviceWorker' in navigator,
-    toggleAlerts: async () => {
-      if (alertsEnabled) {
+    alertsPending,
+    setAlerts: async (enabled:boolean) => {
+      if(alertsPending)return
+      if (!enabled) {
         void clearRestNotification()
         setAlertsEnabled(false)
         saveUiState('restAlerts', 'false')
@@ -75,6 +78,7 @@ export function useRestTimer(routineId: string) {
         setAlertMessage('Este navegador no permite avisos de la PWA.')
         return
       }
+      setAlertsPending(true)
       try {
         const permission = await Notification.requestPermission()
         const granted = permission === 'granted'
@@ -84,7 +88,7 @@ export function useRestTimer(routineId: string) {
           'Permiso no concedido. Puedes cambiarlo en los ajustes de Chrome.')
       } catch {
         setAlertMessage('No se pudo activar el permiso de notificaciones.')
-      }
+      } finally {setAlertsPending(false)}
     },
     toggle: (enabled: boolean) => {
       void clearRestNotification()

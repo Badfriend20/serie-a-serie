@@ -9,6 +9,7 @@ import { motion } from '../../motion'
 import { useFeedback } from '../../useFeedback'
 import { FeedbackToast } from '../molecules/FeedbackToast'
 import { useConfirm } from '../atoms/ConfirmDialog'
+import { Icon } from '../atoms/Icon'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { cleanExerciseName,targetLabel } from '../../workout'
@@ -24,11 +25,17 @@ const Form = styled.form`display:grid; gap:.65rem;`
 const Results = styled.div`display:grid; gap:.4rem; max-height:20rem; overflow:auto; padding:.2rem;`
 const Result = styled.div`display:flex; align-items:center; justify-content:space-between; gap:.55rem; min-width:0; padding:.55rem; border:1px solid ${({ theme }) => theme.border}; border-radius:${({ theme }) => theme.radius.sm};`
 const OrderButtons = styled.div`display:flex; flex:none; gap:.25rem; button { min-width:36px; padding:.35rem; }`
-const Controls = styled.div`display:flex; flex-wrap:wrap; justify-content:space-between; gap:.65rem; align-items:center;`
-const ExerciseRow = styled.div`
-  display:grid; gap:.65rem; min-width:0;
-  transition:border-color ${motion.fast}ms ease; & + & { border-top:1px solid ${({ theme }) => theme.border}; padding-top:.65rem; }
+const Controls = styled.div`display:flex; flex-wrap:wrap; justify-content:space-between; gap:.65rem; align-items:center; min-width:0;`
+const ExerciseList = styled.div`display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; min-width:0;`
+const ExerciseRow = styled.div<{ $open:boolean }>`
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; min-width:0; padding:.7rem;
+  border:1px solid ${({theme,$open})=>$open?theme.accentStrong:theme.border}; border-radius:${({theme})=>theme.radius.md}; background:${({theme})=>theme.surface};
+  transition:border-color ${motion.fast}ms ease;
 `
+const EntryDetails=styled.div`display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; min-width:0; margin-top:.65rem; padding:.75rem; border-top:1px solid ${({theme})=>theme.border}; border-radius:0 0 ${({theme})=>theme.radius.sm} ${({theme})=>theme.radius.sm}; background:${({theme})=>theme.elevated};`
+const DisclosureBody=styled.span`flex:1; min-width:0; display:grid; gap:.15rem; overflow-wrap:anywhere; strong{display:block;}`
+const DisclosureNote=styled.span`display:block; color:${({theme})=>theme.muted}; font-size:.8rem; overflow-wrap:anywhere;`
+const DetailTitle=styled.h3`margin:0; font-size:.85rem; color:${({theme})=>theme.accentStrong}; overflow-wrap:anywhere;`
 
 export function RoutineExerciseList({ routine }: { routine: Routine }) {
   const confirm = useConfirm()
@@ -85,26 +92,26 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
       {!adding && <Button variant="primary" onClick={() => setAdding(true)}>Agregar primer ejercicio</Button>}</EditorPanel>}
     {entries.length > 0 && <EditorHeading><EditorNote>{ordering ? 'Usa las flechas para cambiar el orden individual.' : 'Toca un ejercicio para modificar sus series, notas y descanso.'}</EditorNote><Button size="small" onClick={() => { setOrdering(value => !value); setExpanded(null) }} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>}
     <FeedbackToast message={feedback.message}/>
-    {entries.length > 0 && <EditorPanel ref={reorder.ref}>{entries.map((entry, index) => {
+    {entries.length > 0 && <ExerciseList ref={reorder.ref}>{entries.map((entry, index) => {
       const open = expanded === entry.id
       const label = cleanExerciseName(exerciseName(entry.exerciseId))
       const block = blocks.find(item => item.entryIds.includes(entry.id))
-      return <ExerciseRow key={entry.id} data-motion-row={entry.id}>
+      return <ExerciseRow key={entry.id} data-motion-row={entry.id} $open={open}>
         <Controls>
-        <EditorDisclosure disabled={ordering} aria-expanded={open} aria-controls={open ? 'entry-edit-' + entry.id : undefined} onClick={() => setExpanded(open ? null : entry.id)}>
+        <EditorDisclosure disabled={ordering} aria-expanded={open} aria-controls={'entry-edit-' + entry.id} onClick={() => setExpanded(open ? null : entry.id)}>
           <EditorIndex>{index + 1}</EditorIndex>
-          <EditorRowBody><strong>{label}</strong><EditorNote>{entry.sets} series{entry.target?' × '+targetLabel(entry.target):''} · {entry.restSeconds ?? DEFAULT_REST_SECONDS} s de descanso</EditorNote>
-            {entry.note && <EditorNote>{entry.note}</EditorNote>}
+          <DisclosureBody><strong>{label}</strong><DisclosureNote>{entry.sets} series{entry.target?' × '+targetLabel(entry.target):''} · {entry.restSeconds ?? DEFAULT_REST_SECONDS} s de descanso</DisclosureNote>
+            {entry.note && <DisclosureNote>{entry.note}</DisclosureNote>}
             {block && <EditorBadge>{block.name}</EditorBadge>}
-          </EditorRowBody>{!ordering && <span aria-hidden="true">{open ? '⌃' : '⌄'}</span>}
+          </DisclosureBody>{!ordering && <Icon name="chevron" width="18" height="18" style={{flexShrink:0,transform:open?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>}
         </EditorDisclosure>
         {ordering && <OrderButtons>
           <Button size="small" disabled={index === 0} aria-label={'Subir ' + label} onClick={() => reorder.move(()=>moveEntry(id, entry.id, -1))}>↑</Button>
           <Button size="small" disabled={index === entries.length - 1} aria-label={'Bajar ' + label} onClick={() => reorder.move(()=>moveEntry(id, entry.id, 1))}>↓</Button>
         </OrderButtons>}
         </Controls>
-        <Collapse open={open} id={'entry-edit-' + entry.id}><EditorStack>
-          <EditorDivider />
+        <Collapse open={open} id={'entry-edit-' + entry.id}><EntryDetails>
+          <DetailTitle>Configurar {label.split(' · ')[0]}</DetailTitle>
           <Controls><strong>Series</strong><Stepper>
             <Button size="small" aria-label={'Quitar una serie de ' + label} disabled={entry.sets <= 1} onClick={() => setCount(id, entry.id, entry.sets - 1)}>−</Button>
             <strong aria-live="polite">{entry.sets}</strong>
@@ -122,8 +129,8 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
               }
             }}>Quitar ejercicio</Button>
           </EditorActions>
-        </EditorStack></Collapse>
+        </EntryDetails></Collapse>
       </ExerciseRow>
-    })}</EditorPanel>}
+    })}</ExerciseList>}
   </EditorStack>
 }

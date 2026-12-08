@@ -1,21 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import styled from 'styled-components'
-import { Collapse } from '../atoms/MotionPanel'
 import { motion, dockIn, fadeIn } from '../../motion'
 import { Button } from '../atoms/Button'
-import { ToggleSwitch } from '../atoms/ToggleSwitch'
 import { Icon } from '../atoms/Icon'
 import { MAX_REST_SECONDS } from '../../config'
 import type { useRestTimer } from '../../useRestTimer'
 
 type Timer = ReturnType<typeof useRestTimer>
-const Options = styled.div`
-  padding:.6rem .75rem; border:1px solid ${({theme})=>theme.border}; border-radius:${({theme})=>theme.radius.md};
-  background:${({theme})=>theme.surface};
-  > button { background:transparent; color:${({theme})=>theme.muted}; border:0; display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; text-align:left; font-weight:650; font-size:.85rem; padding:0; min-height:28px; }
-`
-const Row = styled.div`display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; justify-content:space-between;`
 const Muted = styled.span`color:${({theme})=>theme.muted}; font-size:.8rem; overflow-wrap:anywhere;`
 const Dock = styled.section`
   animation:${dockIn} ${motion.normal}ms ${motion.ease};
@@ -34,23 +26,6 @@ const Actions = styled.div`
   display:flex; justify-content:center; align-items:center; gap:.45rem;
   button { min-height:40px; min-width:56px; }
 `
-export function RestTimerControls({ timer }: { timer:Timer }) {
-  const [open,setOpen]=useState(false)
-  return <Options>
-    <button type="button" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>Temporizador {timer.enabled?'activado':'desactivado'} · opciones <Icon name="chevron" width="18" height="18" style={{transform:open?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/></button>
-    <Collapse open={open}>
-    <Row style={{marginTop:'.65rem'}}>
-      <Muted>Descanso automático</Muted><ToggleSwitch left="No" right="Sí" checked={timer.enabled} onChange={timer.toggle} label="Temporizador de descanso"/>
-    </Row>
-    {timer.enabled && <Row>
-      <Button variant="quiet" size="small" disabled={!timer.alertsAvailable} onClick={()=>void timer.toggleAlerts()}>
-        <Icon name="bell" width="18" height="18"/>{timer.alertsEnabled?'Avisos activados':'Activar avisos fuera de la app'}
-      </Button>
-      {timer.alertMessage && <Muted role="status">{timer.alertMessage}</Muted>}
-    </Row>}
-    </Collapse>
-  </Options>
-}
 export function RestTimerPlayer({ timer, next }: { timer:Timer; next:string|null }) {
   const ref=useRef<HTMLElement>(null)
   useEffect(()=>{

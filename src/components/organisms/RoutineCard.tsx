@@ -10,14 +10,14 @@ import { ProgressBar } from '../atoms/ProgressBar'
 import { Surface } from '../atoms/Surface'
 import { SetTracker } from '../molecules/SetTracker'
 import { getRoutineProgress, getTrainingGroups, getRestAfterSet } from '../../model'
-import { ToggleSwitch } from '../atoms/ToggleSwitch'
 import { DEFAULT_REST_SECONDS } from '../../config'
 import { useRestTimer } from '../../useRestTimer'
 import { getRoundStates, getSuggestedSet, entryDone } from '../../trainingPresentation'
 import { useConfirm } from '../atoms/ConfirmDialog'
 import { motion, checkIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
-import { RestTimerControls, RestTimerPlayer } from '../molecules/RestTimerControls'
+import { RestTimerPlayer } from '../molecules/RestTimerPlayer'
+import { TrainingOptions } from './TrainingOptions'
 
 const Header = styled.div`display:flex; justify-content:space-between; align-items:start; gap:1rem; h2 { margin:0; font-size:1.25rem; overflow-wrap:anywhere; }`
 const StickySummary = styled.div`
@@ -78,7 +78,6 @@ const Round = styled.span<{ $done:boolean; $current:boolean }>`
   transition:background ${motion.normal}ms ease, color ${motion.normal}ms ease; & > svg { animation:${checkIn} ${motion.normal}ms ${motion.ease}; }
 `
 const Hint = styled.p`display:flex; align-items:center; gap:.4rem; margin:0; color:${({theme})=>theme.muted}; font-size:.83rem; overflow-wrap:anywhere; svg { flex:none; }`
-const Mode = styled.div`display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem;`
 
 export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean }) {
   const session=useAppStore(state=>state.sessions?.[id])
@@ -134,15 +133,13 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
 
         <SessionClock session={session} complete={complete} onAction={action=>sessionAction(id,action)}/>
       </StickySummary>
-      <div style={{marginTop:'.8rem'}}><RestTimerControls timer={timer}/></div>
+      <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
       {complete && <Completion role="status">✓ ¡Rutina completada!<Muted>{total} series · {finishedExercises} ejercicios completados.</Muted><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button></Completion>}
       {celebrating && <Celebration aria-hidden="true">
         <FestiveBadge>🎉 ¡Rutina completada!</FestiveBadge>
         {Array.from({ length: 12 }, (_, index) => <Confetti key={index} $index={index} />)}
       </Celebration>}
-      {hasBlocks && <Mode><strong>Modalidad</strong><ToggleSwitch left="Individual" right="Por bloques" checked={routine?.grouped === true}
-        label="Entrenamiento por bloques" onChange={checked => { timer.stop(); setGrouped(id, checked) }} /></Mode>}
-      {routine?.entries.length ? <><Mode style={{justifyContent:'space-between'}}><strong>Ejercicios</strong><Button aria-label="Cambiar vista de entrenamiento" aria-pressed={compact} size="small" onClick={()=>saveUiState('compact',String(!compact))}><Icon name="routines" width="17" height="17"/>{compact?'Compacto':'Detallado'}<Icon name="chevron" width="15" height="15"/></Button></Mode><Items $compact={compact}>{groups.map(group => {
+      {routine?.entries.length ? <><Items $compact={compact}>{groups.map(group => {
         const block = group.entries.length >= 2 ? group.block : undefined
         const rounds = getRoundStates(group.entries,completed)
         const doneRounds = rounds.filter(round=>round.complete).length

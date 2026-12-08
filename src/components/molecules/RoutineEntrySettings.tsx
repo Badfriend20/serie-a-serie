@@ -4,14 +4,14 @@ import { DEFAULT_REST_SECONDS, MAX_ENTRY_NOTE_LENGTH, MAX_REST_SECONDS, MIN_REST
 import type { RoutineEntry } from '../../model'
 import { useAppStore } from '../../store'
 import { MAX_REPS, MAX_TARGET_SECONDS, type Target, type WorkKind } from '../../workout'
+import { EditorSelect } from './routineEditorStyles'
 import { TextField } from '../atoms/TextField'
 
-const Fields = styled.div`display:flex; flex-wrap:wrap; gap:${({ theme }) => theme.space.sm}; margin-top:${({ theme }) => theme.space.sm};`
+const Fields = styled.div`display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; min-width:0; @media(max-width:480px){grid-template-columns:minmax(0,1fr);}`
 const Field = styled.label<{ $compact?: boolean }>`
-  display:grid; gap:.2rem; flex:${({ $compact }) => $compact ? '0 1 120px' : '1 1 200px'};
+  display:grid; gap:.2rem; min-width:0; grid-column:${({$compact})=>$compact?'auto':'1 / -1'}; overflow-wrap:anywhere;
   color:${({ theme }) => theme.muted}; font-size:.8rem; font-weight:650;
 `
-const Select = styled.select`min-height:44px; min-width:0; padding:.5rem; border-radius:10px; border:1px solid ${({theme})=>theme.border}; color:${({theme})=>theme.text}; background:${({theme})=>theme.elevated};`
 const Help = styled.span`font-size:.73rem; font-weight:400;`
 
 export function RoutineEntrySettings({ routineId, entry }: { routineId: string; entry: RoutineEntry }) {
@@ -40,22 +40,22 @@ export function RoutineEntrySettings({ routineId, entry }: { routineId: string; 
   }
   return <Fields>
     <Field>Objetivo por serie
-      <Select value={target?.type??'none'} onChange={e=>saveTarget(e.target.value==='reps'?{type:'reps',count:12,perSide:false}:e.target.value==='time'?{type:'time',seconds:30}:null)}>
+      <EditorSelect value={target?.type??'none'} onChange={e=>saveTarget(e.target.value==='reps'?{type:'reps',count:12,perSide:false}:e.target.value==='time'?{type:'time',seconds:30}:null)}>
         <option value="none">Sin objetivo</option><option value="reps">Repeticiones</option><option value="time">Tiempo</option>
-      </Select>
+      </EditorSelect>
     </Field>
     {target&&<Field $compact>{target.type==='reps'?'Repeticiones':'Duración (s)'}
       <TextField type="number" inputMode="numeric" min={1} max={target.type==='reps'?MAX_REPS:MAX_TARGET_SECONDS} step="1" value={targetDraft} onChange={e=>setTargetDraft(e.target.value)} onBlur={commitTarget}/>
       <Help>{target.type==='reps'?'Objetivo fijo por serie':'Tiempo programado, no medido'}</Help>
     </Field>}
     {target?.type==='reps'&&<Field>Repeticiones
-      <Select value={target.perSide?'side':'total'} onChange={e=>saveTarget({...target,perSide:e.target.value==='side'})}><option value="total">Totales</option><option value="side">Por brazo o pierna</option></Select>
+      <EditorSelect value={target.perSide?'side':'total'} onChange={e=>saveTarget({...target,perSide:e.target.value==='side'})}><option value="total">Totales</option><option value="side">Por brazo o pierna</option></EditorSelect>
     </Field>}
     <Field>Tipo de ejercicio
-      <Select value={kind} onChange={e=>saveTarget(target,e.target.value as WorkKind)}><option value="strength">Fuerza efectiva</option><option value="warmup">Aproximación o calentamiento</option><option value="bodyweight">Peso corporal</option><option value="cardio">Cardio</option><option value="timed">Isométrico o por tiempo</option></Select>
+      <EditorSelect value={kind} onChange={e=>saveTarget(target,e.target.value as WorkKind)}><option value="strength">Fuerza efectiva</option><option value="warmup">Aproximación o calentamiento</option><option value="bodyweight">Peso corporal</option><option value="cardio">Cardio</option><option value="timed">Isométrico o por tiempo</option></EditorSelect>
     </Field>
     {target?.type==='reps'&&kind!=='cardio'&&kind!=='timed'&&<Field>Convención de carga
-      <Select value={loadMultiplier} onChange={e=>saveTarget(target,kind,e.target.value==='2'?2:1)}><option value="1">Peso total movido por repetición</option><option value="2">Peso de cada una de dos cargas simultáneas</option></Select>
+      <EditorSelect value={loadMultiplier} onChange={e=>saveTarget(target,kind,e.target.value==='2'?2:1)}><option value="1">Peso total por repetición</option><option value="2">Peso de cada carga (dos simultáneas)</option></EditorSelect>
       <Help>Ej. dos mancuernas de 10 lb: registra 20 lb totales o 10 lb por carga. Para ejercicios por lado, no dupliques también el peso salvo que muevas dos cargas por repetición.</Help>
     </Field>}
     <Field>Nota bajo el ejercicio

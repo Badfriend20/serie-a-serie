@@ -68,6 +68,15 @@ export function pruneBlocks(routine: Routine): Routine {
   })) }
 }
 
+// The block editor must keep its own members selectable, excluding only other blocks.
+export function getBlockSelection(routine:Routine,blockId?:string) {
+  const occupied=new Set((routine.blocks??[]).filter(block=>block.id!==blockId).flatMap(block=>block.entryIds))
+  const available=routine.entries.filter(entry=>!occupied.has(entry.id))
+  const memberIds=new Set(routine.blocks?.find(block=>block.id===blockId)?.entryIds??[])
+  const initialSelected=available.filter(entry=>memberIds.has(entry.id)).map(entry=>entry.id)
+  return {available,occupied,initialSelected}
+}
+
 // Editing a block never changes entry identity, individual order or training records.
 export function saveRoutineBlock(routine: Routine, blockId: string, draft: Omit<RoutineBlock, 'id'>): Routine {
   const blocks = routine.blocks ?? []
