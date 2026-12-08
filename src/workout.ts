@@ -5,8 +5,9 @@ export type Target = { type:'reps'; count:number; perSide:boolean } | { type:'ti
 export type WorkKind = 'strength'|'warmup'|'bodyweight'|'cardio'|'timed'
 export type SetRecord = { target:Target|null; reps:number|null; assumed:boolean; weightKg:number|null; loadMultiplier:1|2; kind:WorkKind }
 export type SetRecords = Record<string,(SetRecord|null)[]>
-export type Session = { elapsedMs:number; runningSince:number|null; finished:boolean; restMs:number; restSince:number|null; restUntil:number|null; partial:boolean }
+export type Session = { id?:string; endedAt?:number|null; elapsedMs:number; runningSince:number|null; finished:boolean; restMs:number; restSince:number|null; restUntil:number|null; partial:boolean }
 export type Sessions = Record<string,Session>
+export type SessionAction = 'start'|'pause'|'resume'|'finish'|'reopen'
 export const MAX_REPS=999
 export const MAX_TARGET_SECONDS=86400
 const record=(v:unknown):v is Record<string,unknown> => !!v&&typeof v==='object'&&!Array.isArray(v)
@@ -68,10 +69,10 @@ export function validSession(v:unknown):v is Session {
   const ms=(x:unknown)=>integer(x,0,Number.MAX_SAFE_INTEGER)
   const nullable=(x:unknown)=>x===null||ms(x)
   return record(v)&&ms(v.elapsedMs)&&nullable(v.runningSince)&&typeof v.finished==='boolean'&&ms(v.restMs)&&nullable(v.restSince)&&nullable(v.restUntil)&&typeof v.partial==='boolean'
-    && (!v.finished||v.runningSince===null)&& (v.restSince===null||(v.runningSince!==null&&v.restUntil!==null&&v.restUntil>=v.restSince))
+    && (v.id===undefined||(typeof v.id==='string'&&v.id.length>0&&v.id.length<=200))&& (v.endedAt===undefined||nullable(v.endedAt))&& (!v.finished||v.runningSince===null)&& (v.restSince===null||(v.runningSince!==null&&v.restUntil!==null&&v.restUntil>=v.restSince))
 }
-export function newSession(now:number,partial=false):Session {
-  return {elapsedMs:0,runningSince:now,finished:false,restMs:0,restSince:null,restUntil:null,partial}
+export function newSession(now:number,partial=false,id?:string):Session {
+  return {...(id?{id}:{}),endedAt:null,elapsedMs:0,runningSince:now,finished:false,restMs:0,restSince:null,restUntil:null,partial}
 }
 const delta=(start:number|null,end:number)=>start===null?0:Math.max(0,end-start)
 export const elapsed=(s:Session,now:number)=>s.elapsedMs+delta(s.runningSince,now)
@@ -80,11 +81,30 @@ export function sessionRest(s:Session,until:number|null,now:number):Session {
   return {...s,restMs:restElapsed(s,now),restUntil:until,restSince:s.runningSince!==null&&until!==null&&until>now?now:null}
 }
 export function pauseSession(s:Session,now:number,finished=false):Session {
-  return {...s,elapsedMs:elapsed(s,now),runningSince:null,finished,restMs:restElapsed(s,now),restSince:null,restUntil:finished?null:s.restUntil}
+  return {...s,elapsedMs:elapsed(s,now),runningSince:null,finished,endedAt:finished?(s.finished?s.endedAt??now:now):null,restMs:restElapsed(s,now),restSince:null,restUntil:finished?null:s.restUntil}
 }
 export function resumeSession(s:Session,now:number):Session {
   if(s.runningSince!==null)return s
-  return {...s,finished:false,runningSince:now,restSince:s.restUntil!==null&&s.restUntil>now?now:null}
+  return {...s,finished:false,endedAt:null,runningSince:now,restSince:s.restUntil!==null&&s.restUntil>now?now:null}
+}
+// A finalized session is independent of the routine's current completion percentage.
+export function sessionIsFinished(session:Session|undefined,complete:boolean):boolean {
+  return session ? session.finished : complete
+}
+export function transitionSession(session:Session|undefined,action:SessionAction,progress:{done:number;complete:boolean},now:number,newId?:string):Session|undefined {
+  if(action==='start')return !session&&!progress.complete?newSession(now,progress.done>0,newId):session
+  if(action==='finish'){
+    if(session)return session.finished?session:pauseSession(session,now,true)
+    return progress.done>0?pauseSession(newSession(now,true,newId),now,true):session
+  }
+  if(action==='reopen'){
+    if(!sessionIsFinished(session,progress.complete))return session
+    return session?resumeSession(session,now):newSession(now,true,newId)
+  }
+  if(!session||session.finished)return session
+  if(action==='pause')return session.runningSince===null?session:pauseSession(session,now)
+  if(action==='resume')return resumeSession(session,now)
+  return session
 }
 export function formatDuration(ms:number):string {
   const seconds=Math.floor(Math.max(0,ms)/1000)
