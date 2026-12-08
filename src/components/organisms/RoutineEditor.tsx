@@ -5,6 +5,8 @@ import type { Routine } from '../../model'
 import { useConfirm } from '../atoms/ConfirmDialog'
 import { MotionPanel } from '../atoms/MotionPanel'
 import { motion } from '../../motion'
+import type { Route,Section,RoutineDetail } from '../../navigation'
+import { BackButton } from '../atoms/BackButton'
 import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { MAX_NAME_LENGTH } from '../../config'
@@ -12,12 +14,10 @@ import { RoutineExerciseList } from './RoutineExerciseList'
 import { RoutineBlocksEditor } from './RoutineBlocksEditor'
 import { EditorStack, EditorNote, EditorActions, EditorPanel, EditorField } from '../molecules/routineEditorStyles'
 
-type Section = 'exercises' | 'blocks' | 'settings'
 const Header = styled.div`
   display:grid; gap:.3rem;
   h1 { margin:0; font-size:1.65rem; line-height:1.25; overflow-wrap:anywhere; }
 `
-const Back = styled(Button)`justify-self:start; padding-left:0;`
 const Tabs = styled.nav`
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25rem; padding:.3rem;
   border:1px solid ${({ theme }) => theme.border}; border-radius:${({ theme }) => theme.radius.md}; background:${({ theme }) => theme.surface};
@@ -58,16 +58,18 @@ function RoutineSettings({ routine, onBack }: { routine: Routine; onBack: () => 
   </EditorStack>
 }
 
-export function RoutineEditor({ id, onBack }: { id: string; onBack: () => void }) {
+export function RoutineEditor({ id,route,navigate,onBack }: { id:string;route:Extract<Route,{page:'routines'}>;navigate:(route:Route)=>void;onBack:()=>void }) {
   const routine = useAppStore(state => state.routines.find(item => item.id === id))
-  const [section, setSection] = useState<Section>('exercises')
+  const section=route.section??'exercises'
+  const setSection=(value:Section)=>navigate({page:'routines',routineId:id,section:value})
+  const setDetail=(detail?:RoutineDetail)=>navigate({page:'routines',routineId:id,section,...(detail?{detail}:{})})
   if (!routine) return null
   const blocks = routine.blocks?.filter(block => block.entryIds.length >= 2).length ?? 0
   const sets = routine.entries.reduce((total, entry) => total + entry.sets, 0)
   const sections: [Section, string][] = [['exercises', 'Ejercicios'], ['blocks', 'Bloques'], ['settings', 'Configuración']]
   return <EditorStack>
     <Header>
-      <Back variant="quiet" onClick={onBack}>‹ Mis rutinas</Back>
+      <BackButton destination="Mis rutinas" onClick={()=>navigate({page:'routines'})}/>
       <h1>{routine.name}</h1>
       <EditorNote>{routine.entries.length} ejercicios · {sets} series · {blocks} {blocks === 1 ? 'bloque' : 'bloques'}</EditorNote>
       <EditorNote>Los cambios de ejercicios se guardan automáticamente.</EditorNote>
@@ -76,8 +78,8 @@ export function RoutineEditor({ id, onBack }: { id: string; onBack: () => void }
       {sections.map(([value, label]) => <Tab key={value} $active={section === value} aria-pressed={section === value}
         onClick={() => setSection(value)}>{label}</Tab>)}
     </Tabs>
-    <MotionPanel key={section}>{section === 'exercises' ? <RoutineExerciseList routine={routine} /> :
-      section === 'blocks' ? <RoutineBlocksEditor routine={routine} /> :
-      <RoutineSettings routine={routine} onBack={onBack} />}</MotionPanel>
+    <MotionPanel key={section}>{section === 'exercises' ? <RoutineExerciseList routine={routine} detail={route.detail} onDetail={setDetail}/> :
+      section === 'blocks' ? <RoutineBlocksEditor routine={routine} detail={route.detail} onDetail={setDetail} onBack={onBack}/> :
+      <RoutineSettings routine={routine} onBack={()=>navigate({page:'routines'})} />}</MotionPanel>
   </EditorStack>
 }
