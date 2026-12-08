@@ -4,7 +4,7 @@ import {saveUiState} from './uiState'
 
 const EXIT_WINDOW=2200
 const installedAndroid=()=>/Android/i.test(navigator.userAgent)&&window.matchMedia('(display-mode: standalone)').matches
-const entryState=(route:Route,guard=false)=>({...window.history.state,[HISTORY_KEY]:{version:1,route,guard}})
+const entryState=(route:Route,guard=false,guarded=false)=>({...window.history.state,[HISTORY_KEY]:{version:1,route,guard,guarded}})
 export function useNavigation(){
   const [route,setRoute]=useState<Route>(()=>readNavigationEntry(window.history.state)?.route??rootRoute)
   const [exitNotice,setExitNotice]=useState(false)
@@ -26,17 +26,17 @@ export function useNavigation(){
     if(!installedAndroid()||routeRef.current.page!=='training'||pending.current)return
     const existing=readNavigationEntry(window.history.state)
     if(existing?.guard){
-      window.history.pushState(entryState(rootRoute), '')
+      window.history.pushState(entryState(rootRoute,false,true), '')
       guarded.current=true;clearNotice()
     }else if(!guarded.current){
-      window.history.replaceState(entryState(rootRoute,true),'')
-      window.history.pushState(entryState(rootRoute),'')
+      window.history.replaceState(entryState(rootRoute,true,true),'')
+      window.history.pushState(entryState(rootRoute,false,true),'')
       guarded.current=true
     }
   }
   const apply=(replace:Route|null,push:Route[],fallback:Route)=>{
-    if(replace)window.history.replaceState(entryState(replace),'')
-    for(const next of push)window.history.pushState(entryState(next),'')
+    if(replace)window.history.replaceState(entryState(replace,false,guarded.current),'')
+    for(const next of push)window.history.pushState(entryState(next,false,guarded.current),'')
     const next=push[push.length-1]??replace??fallback
     // Inline editor panels should not jump to the top when expanded/collapsed.
     const before=routeRef.current
@@ -47,14 +47,15 @@ export function useNavigation(){
     const existing=readNavigationEntry(window.history.state)
     if(!existing)window.history.replaceState(entryState(rootRoute),'')
     // An existing root history entry may already have a guard from before reload.
-    guarded.current=existing?.guard===true||existing?.route.page!=='training'&&!!existing
+    guarded.current=existing?.guarded===true
     const onInteraction=(event:Event)=>{if(event.isTrusted)restoreRoot()}
     const onPop=(event:PopStateEvent)=>{
       const target=readNavigationEntry(event.state)
       const planned=pending.current;pending.current=null
       clearNotice()
-      if(planned&&target&&!target.guard){apply(planned.replace,planned.push,target.route);return}
+      if(planned&&target&&!target.guard){guarded.current=target.guarded===true;apply(planned.replace,planned.push,target.route);return}
       if(!target){commit(rootRoute);return}
+      guarded.current=target.guarded===true
       commit(target.route,!(routeRef.current.page===target.route.page&&
         ((routeRef.current.page==='routines'&&target.route.page==='routines'&&routeRef.current.routineId===target.route.routineId&&routeRef.current.section===target.route.section&&routeRef.current.detail?.kind!=='block'&&routeRef.current.detail?.kind!=='block-new')||target.route.page==='exercises')))
       if(target.guard&&installedAndroid()){
@@ -68,11 +69,13 @@ export function useNavigation(){
       }
     }
     const onPageHide=()=>{if(exitTimer.current!==null){clearTimeout(exitTimer.current);exitTimer.current=null}}
+    const previousScrollRestoration=window.history.scrollRestoration
+    window.history.scrollRestoration='manual'
     window.addEventListener('popstate',onPop)
     window.addEventListener('click',onInteraction,true)
     window.addEventListener('keydown',onInteraction,true)
     window.addEventListener('pagehide',onPageHide)
-    return ()=>{window.removeEventListener('popstate',onPop);window.removeEventListener('click',onInteraction,true);window.removeEventListener('keydown',onInteraction,true);window.removeEventListener('pagehide',onPageHide);onPageHide()}
+    return ()=>{window.removeEventListener('popstate',onPop);window.removeEventListener('click',onInteraction,true);window.removeEventListener('keydown',onInteraction,true);window.removeEventListener('pagehide',onPageHide);onPageHide();window.history.scrollRestoration=previousScrollRestoration}
   },[])
   const navigate=(next:Route)=>{
     if(pending.current)return
