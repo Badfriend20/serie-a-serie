@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import styled from 'styled-components'
+import type { RoutineDetail } from '../../navigation'
 import { useAppStore } from '../../store'
 import type { Routine } from '../../model'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_EXERCISES, MAX_NAME_LENGTH, MAX_SETS_PER_EXERCISE } from '../../config'
@@ -37,17 +38,17 @@ const DisclosureBody=styled.span`flex:1; min-width:0; display:grid; gap:.15rem; 
 const DisclosureNote=styled.span`display:block; color:${({theme})=>theme.muted}; font-size:.8rem; overflow-wrap:anywhere;`
 const DetailTitle=styled.h3`margin:0; font-size:.85rem; color:${({theme})=>theme.accentStrong}; overflow-wrap:anywhere;`
 
-export function RoutineExerciseList({ routine }: { routine: Routine }) {
+export function RoutineExerciseList({routine,detail,onDetail}:{routine:Routine;detail?:RoutineDetail;onDetail:(detail?:RoutineDetail)=>void}) {
   const confirm = useConfirm()
   const reorder = useReorderMotion()
   const { id, entries, blocks = [] } = routine
   const exercises = useAppStore(state => state.exercises)
   const { addEntry, createExerciseInRoutine, setCount, moveEntry, removeEntry } = useAppStore.getState()
-  const [expanded, setExpanded] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  const expanded=detail?.kind==='entry'?detail.id:null
+  const adding=detail?.kind==='add'
   const [source, setSource] = useState<'catalog' | 'new'>('catalog')
   const [query, setQuery] = useState('')
-  const [ordering, setOrdering] = useState(false)
+  const ordering=detail?.kind==='order'
   const [name, setName] = useState('')
   const feedback = useFeedback()
   const full = entries.length >= MAX_ENTRIES_PER_ROUTINE
@@ -68,9 +69,9 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
   }
   const submit = (event: FormEvent) => { event.preventDefault(); append() }
   return <EditorStack>
-    <EditorHeading><h2>Ejercicios</h2><Button variant="primary" disabled={full} onClick={() => { setAdding(value => !value) }} aria-expanded={adding}>+ Agregar ejercicio</Button></EditorHeading>
+    <EditorHeading><h2>Ejercicios</h2><Button variant="primary" disabled={full} onClick={() => { onDetail(adding?undefined:{kind:'add'}) }} aria-expanded={adding}>+ Agregar ejercicio</Button></EditorHeading>
     <Collapse open={adding}><EditorPanel>
-      <EditorHeading><h3>Agregar a la rutina</h3><Button variant="quiet" size="small" onClick={() => setAdding(false)}>Cerrar</Button></EditorHeading>
+      <EditorHeading><h3>Agregar a la rutina</h3><Button variant="quiet" size="small" onClick={() => onDetail()}>Cerrar</Button></EditorHeading>
       <EditorActions>
         <Button size="small" variant={source === 'catalog' ? 'primary' : 'secondary'} aria-pressed={source === 'catalog'} onClick={() => setSource('catalog')}>Del catálogo</Button>
         <Button size="small" variant={source === 'new' ? 'primary' : 'secondary'} aria-pressed={source === 'new'} onClick={() => setSource('new')}>Crear nuevo</Button>
@@ -89,8 +90,8 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
       <EditorNote role="status">Cada ejercicio nuevo comienza con 3 series.</EditorNote>
     </EditorPanel></Collapse>
     {!entries.length && <EditorPanel><h3>Tu rutina está vacía</h3><EditorNote>Agrega ejercicios del catálogo o crea uno nuevo. Después podrás ajustar sus series y descansos.</EditorNote>
-      {!adding && <Button variant="primary" onClick={() => setAdding(true)}>Agregar primer ejercicio</Button>}</EditorPanel>}
-    {entries.length > 0 && <EditorHeading><EditorNote>{ordering ? 'Usa las flechas para cambiar el orden individual.' : 'Toca un ejercicio para modificar sus series, notas y descanso.'}</EditorNote><Button size="small" onClick={() => { setOrdering(value => !value); setExpanded(null) }} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>}
+      {!adding && <Button variant="primary" onClick={() => onDetail({kind:'add'})}>Agregar primer ejercicio</Button>}</EditorPanel>}
+    {entries.length > 0 && <EditorHeading><EditorNote>{ordering ? 'Usa las flechas para cambiar el orden individual.' : 'Toca un ejercicio para modificar sus series, notas y descanso.'}</EditorNote><Button size="small" onClick={() => { onDetail(ordering?undefined:{kind:'order'}) }} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>}
     <FeedbackToast message={feedback.message}/>
     {entries.length > 0 && <ExerciseList ref={reorder.ref}>{entries.map((entry, index) => {
       const open = expanded === entry.id
@@ -98,7 +99,7 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
       const block = blocks.find(item => item.entryIds.includes(entry.id))
       return <ExerciseRow key={entry.id} data-motion-row={entry.id} $open={open}>
         <Controls>
-        <EditorDisclosure disabled={ordering} aria-expanded={open} aria-controls={'entry-edit-' + entry.id} onClick={() => setExpanded(open ? null : entry.id)}>
+        <EditorDisclosure disabled={ordering} aria-expanded={open} aria-controls={'entry-edit-' + entry.id} onClick={() => onDetail(open?undefined:{kind:'entry',id:entry.id})}>
           <EditorIndex>{index + 1}</EditorIndex>
           <DisclosureBody><strong>{label}</strong><DisclosureNote>{entry.sets} series{entry.target?' × '+targetLabel(entry.target):''} · {entry.restSeconds ?? DEFAULT_REST_SECONDS} s de descanso</DisclosureNote>
             {entry.note && <DisclosureNote>{entry.note}</DisclosureNote>}
@@ -125,7 +126,7 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
             <Button size="small" disabled={index === entries.length - 1} onClick={() => reorder.move(()=>moveEntry(id, entry.id, 1))}>↓ Bajar</Button>
             <Button size="small" variant="danger" onClick={async () => {
               if (await confirm({title:'Quitar ejercicio',message:'Se eliminarán las series registradas y el peso de «'+label+'» en esta rutina.',action:'Quitar',danger:true})) {
-                removeEntry(id, entry.id); setExpanded(null)
+                removeEntry(id, entry.id); onDetail()
               }
             }}>Quitar ejercicio</Button>
           </EditorActions>

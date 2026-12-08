@@ -18,6 +18,7 @@ const paths = {
   download: <><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></>,
   upload: <><path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/></>,
   alert: <><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v4m0 4h.01"/></>,
+  back: <path d="M20 12H4m6-6-6 6 6 6"/>,
   arrow: <path d="M4 12h15m-6-6 6 6-6 6"/>
 }
 export type IconName = keyof typeof paths

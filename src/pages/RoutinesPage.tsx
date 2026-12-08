@@ -3,6 +3,8 @@ import styled from 'styled-components'
 import { useAppStore } from '../store'
 import { MotionPanel, Collapse } from '../components/atoms/MotionPanel'
 import { motion } from '../motion'
+import type { Route } from '../navigation'
+import { BackButton } from '../components/atoms/BackButton'
 import { Button } from '../components/atoms/Button'
 import { Surface } from '../components/atoms/Surface'
 import { TextField } from '../components/atoms/TextField'
@@ -32,10 +34,10 @@ const Chevron = styled.span`flex:none; color:${({ theme }) => theme.accentStrong
 const Form = styled.form`display:grid; gap:.65rem; label { font-weight:650; } h2 { margin:0; font-size:1.1rem; }`
 const Actions = styled.div`display:flex; gap:.5rem; flex-wrap:wrap;`
 
-export function RoutinesPage() {
+export function RoutinesPage({route,navigate,onBack}:{route:Extract<Route,{page:'routines'}>;navigate:(route:Route)=>void;onBack:()=>void}) {
   const [name, setName] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const creating=route.creating===true
+  const selectedId=route.routineId
   const routines = useAppStore(state => state.routines)
   const addRoutine = useAppStore(state => state.addRoutine)
   const activeId = routines.some(routine => routine.id === selectedId) ? selectedId : null
@@ -46,13 +48,14 @@ export function RoutinesPage() {
     const before = new Set(useAppStore.getState().routines.map(routine => routine.id))
     addRoutine(trimmed)
     const created = useAppStore.getState().routines.find(routine => !before.has(routine.id))
-    if (created) { setSelectedId(created.id); setName(''); setCreating(false); window.scrollTo(0, 0) }
+    if (created) { navigate({page:'routines',routineId:created.id,section:'exercises'}); setName('') }
   }
-  if (activeId) return <MotionPanel key={activeId}><RoutineEditor id={activeId} onBack={() => { setSelectedId(null); window.scrollTo(0, 0) }} /></MotionPanel>
+  if (activeId) return <MotionPanel key={activeId}><RoutineEditor id={activeId} route={route} navigate={navigate} onBack={onBack} /></MotionPanel>
   return <Stack>
+    <BackButton destination={creating||selectedId?"Mis rutinas":"Entrenar"} onClick={creating||selectedId?onBack:()=>navigate({page:'training'})}/>
     <Heading>
       <div><h1>Mis rutinas</h1><Note>{routines.length} {routines.length === 1 ? 'rutina' : 'rutinas'}</Note></div>
-      <Button variant="primary" disabled={routines.length >= MAX_ROUTINES} onClick={() => setCreating(value => !value)}
+      <Button variant="primary" disabled={routines.length >= MAX_ROUTINES} onClick={() => navigate(creating?{page:'routines'}:{page:'routines',creating:true})}
         aria-expanded={creating}>+ Nueva rutina</Button>
     </Heading>
     <Collapse open={creating}><Surface><Form onSubmit={submit}>
@@ -60,16 +63,16 @@ export function RoutinesPage() {
       <label htmlFor="new-routine-name">Nombre</label>
       <TextField id="new-routine-name" autoFocus placeholder="Ej. Tren superior" maxLength={MAX_NAME_LENGTH} value={name} onChange={event => setName(event.target.value)} />
       <Actions><Button variant="primary" type="submit" disabled={!name.trim() || routines.length >= MAX_ROUTINES}>Crear y editar</Button>
-        <Button onClick={() => { setCreating(false); setName('') }}>Cancelar</Button></Actions>
+        <Button onClick={() => { onBack(); setName('') }}>Cancelar</Button></Actions>
     </Form></Surface></Collapse>
     {!routines.length && !creating && <Surface>
       <h2>Aún no tienes rutinas</h2><Note>Crea tu primera rutina y añade los ejercicios que quieras realizar.</Note>
-      <Button variant="primary" onClick={() => setCreating(true)}>Crear mi primera rutina</Button>
+      <Button variant="primary" onClick={() => navigate({page:'routines',creating:true})}>Crear mi primera rutina</Button>
     </Surface>}
     <List aria-label="Mis rutinas">{routines.map(routine => {
       const blocks = routine.blocks?.filter(block => block.entryIds.length >= 2).length ?? 0
       const sets = routine.entries.reduce((total, entry) => total + entry.sets, 0)
-      return <Tile key={routine.id} onClick={() => { setSelectedId(routine.id); setCreating(false); window.scrollTo(0, 0) }} aria-label={'Editar ' + routine.name}>
+      return <Tile key={routine.id} onClick={() => { navigate({page:'routines',routineId:routine.id,section:'exercises'}) }} aria-label={'Editar ' + routine.name}>
         <TileBody><strong>{routine.name}</strong>
           <Note>{routine.entries.length} ejercicios · {sets} series{blocks ? ' · ' + blocks + (blocks === 1 ? ' bloque' : ' bloques') : ''}</Note>
         </TileBody><Chevron aria-hidden="true">›</Chevron>

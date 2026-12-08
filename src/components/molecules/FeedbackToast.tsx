@@ -8,9 +8,9 @@ const Toast = styled.div`
   max-width:calc(100% - 2rem); width:max-content; padding:.65rem .9rem;
   display:flex; align-items:center; gap:.5rem; pointer-events:none;
   color:${({theme})=>theme.text}; background:${({theme})=>theme.surface};
-  border:1px solid ${({theme})=>theme.success}; border-radius:14px; box-shadow:${({theme})=>theme.raisedShadow};
+  border:1px solid ${({theme})=>theme.border}; border-radius:14px; box-shadow:${({theme})=>theme.raisedShadow};
   font-size:.87rem; overflow-wrap:anywhere;
 `
-export function FeedbackToast({ message }: { message: string }) {
-  return message ? <Toast role="status"><Icon name="check" width="18" height="18"/>{message}</Toast> : null
+export function FeedbackToast({ message,info=false }: { message: string;info?:boolean }) {
+  return message ? <Toast role="status"><Icon name={info?"back":"check"} width="18" height="18"/>{message}</Toast> : null
 }
