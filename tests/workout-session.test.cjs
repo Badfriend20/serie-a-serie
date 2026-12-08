@@ -164,3 +164,29 @@ test('clock visibility is optional in v2 backups and validates false distinctly 
   assert.equal(m.parseBackup(m.createBackup(data,settings)).settings.showSessionClock,undefined)
   assert.throws(()=>m.parseBackup(m.createBackup(data,{...s,showSessionClock:'false'})),/preferencias/)
 })
+
+test('resetting a finalized session leaves routine idle until explicitly starting or marking a series',()=>{
+  const store=load('store').useAppStore
+  const now=Date.now;let tick=1000;Date.now=()=>tick
+  try{
+    store.getState().importData({...base,routines:[{id:'r',name:'R',entries:[{id:'one',exerciseId:'e',sets:2}]}],completed:{},weightsKg:{one:20}})
+    store.getState().sessionAction('r','start')
+    tick=4000;store.getState().toggleSet('one',0)
+    tick=8000;store.getState().sessionAction('r','finish')
+    const oldId=store.getState().sessions.r.id
+    store.getState().resetRoutineMarks('r')
+    tick=18000
+    let s=store.getState()
+    assert.equal(s.sessions.r,undefined)
+    assert.equal(s.completed.one,undefined)
+    assert.equal(s.setRecords.one,undefined)
+    assert.equal(s.weightsKg.one,20)
+    assert.equal(w.sessionIsFinished(s.sessions.r,false),false)
+    store.getState().toggleSet('one',0)
+    s=store.getState()
+    assert.notEqual(s.sessions.r.id,oldId)
+    assert.equal(s.sessions.r.runningSince,18000)
+    assert.equal(s.sessions.r.elapsedMs,0)
+    assert.equal(s.completed.one[0],true)
+  }finally{Date.now=now}
+})
