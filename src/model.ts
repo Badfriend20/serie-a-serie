@@ -1,10 +1,11 @@
+import { migrateWorkoutData, isTarget, isKind, validSetRecord, validSession, type Target, type WorkKind, type SetRecords, type Sessions } from './workout'
 import { DEFAULT_REST_SECONDS, MAX_ENTRIES_PER_ROUTINE, MAX_ENTRY_NOTE_LENGTH, MAX_EXERCISES, MAX_NAME_LENGTH,
   MAX_REST_SECONDS, MAX_ROUTINES, MAX_SETS_PER_EXERCISE, MAX_WEIGHT_KG, MIN_REST_SECONDS } from './config'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export type Accent = 'coral' | 'mint' | 'violet'
 export type Exercise = { id: string; name: string }
-export type RoutineEntry = { id: string; exerciseId: string; sets: number; note?: string; restSeconds?: number }
+export type RoutineEntry = { id: string; exerciseId: string; sets: number; note?: string; restSeconds?: number; target?: Target | null; kind?: WorkKind; loadMultiplier?: 1 | 2 }
 export type BlockRestMode = 'round' | 'each' | 'none'
 export type RoutineBlock = { id: string; name: string; entryIds: string[]; restMode: BlockRestMode; restSeconds?: number }
 export type Routine = { id: string; name: string; entries: RoutineEntry[]; blocks?: RoutineBlock[]; grouped?: boolean }
@@ -13,10 +14,12 @@ export type AppData = {
   routines: Routine[]
   completed: Record<string, boolean[]>
   weightsKg: Record<string, number>
+  setRecords?: SetRecords
+  sessions?: Sessions
   mode: ThemeMode
   accent: Accent
 }
-export type BackupSettings = { timerEnabled: boolean; weightUnit: 'kg' | 'lb'; restAlerts: boolean; haptics?: boolean; collapseCompleted?: boolean }
+export type BackupSettings = { timerEnabled: boolean; weightUnit: 'kg' | 'lb'; restAlerts: boolean; haptics?: boolean; collapseCompleted?: boolean; compact?: boolean }
 export type ParsedBackup = { version: 1 | 2; data: AppData; settings: BackupSettings | null }
 
 export function createBackup(data: AppData, settings: BackupSettings) {
@@ -126,13 +129,15 @@ export function parseBackup(input: unknown): ParsedBackup {
         (input.settings.restAlerts !== undefined && typeof input.settings.restAlerts !== 'boolean') ||
         (input.settings.haptics !== undefined && typeof input.settings.haptics !== 'boolean') ||
         (input.settings.collapseCompleted !== undefined && typeof input.settings.collapseCompleted !== 'boolean') ||
+        (input.settings.compact !== undefined && typeof input.settings.compact !== 'boolean') ||
         (input.settings.weightUnit !== 'kg' && input.settings.weightUnit !== 'lb')) {
       throw new Error('Las preferencias del respaldo son inválidas.')
     }
     settings = { timerEnabled: input.settings.timerEnabled, weightUnit: input.settings.weightUnit,
       restAlerts: input.settings.restAlerts === true,
       ...(typeof input.settings.haptics === 'boolean' ? {haptics:input.settings.haptics} : {}),
-      ...(typeof input.settings.collapseCompleted === 'boolean' ? {collapseCompleted:input.settings.collapseCompleted} : {}) }
+      ...(typeof input.settings.collapseCompleted === 'boolean' ? {collapseCompleted:input.settings.collapseCompleted} : {}),
+      ...(typeof input.settings.compact === 'boolean' ? {compact:input.settings.compact} : {}) }
   }
   const data = input.data
   if (!Array.isArray(data.exercises) || !Array.isArray(data.routines) || !isRecord(data.completed) ||
@@ -165,13 +170,19 @@ export function parseBackup(input: unknown): ParsedBackup {
           (item.note !== undefined && (typeof item.note !== 'string' || item.note.length > MAX_ENTRY_NOTE_LENGTH)) ||
           (item.restSeconds !== undefined && (!Number.isInteger(item.restSeconds) ||
             (item.restSeconds as number) < MIN_REST_SECONDS || (item.restSeconds as number) > MAX_REST_SECONDS)) ||
+          (item.target !== undefined && item.target !== null && !isTarget(item.target)) ||
+          (item.kind !== undefined && !isKind(item.kind)) ||
+          (item.loadMultiplier !== undefined && item.loadMultiplier !== 1 && item.loadMultiplier !== 2) ||
           entryIds.has(item.id)) {
         throw new Error('Hay series o referencias inválidas en el respaldo.')
       }
       entryIds.add(item.id)
       return { id: item.id, exerciseId: item.exerciseId, sets: item.sets as number,
         ...(typeof item.note === 'string' ? { note: item.note } : {}),
-        ...(typeof item.restSeconds === 'number' ? { restSeconds: item.restSeconds } : {}) }
+        ...(typeof item.restSeconds === 'number' ? { restSeconds: item.restSeconds } : {}),
+        ...(item.target === null || isTarget(item.target) ? {target:item.target} : {}),
+        ...(isKind(item.kind) ? {kind:item.kind} : {}),
+        ...(item.loadMultiplier === 1 || item.loadMultiplier === 2 ? {loadMultiplier:item.loadMultiplier as 1|2} : {}) }
     })
     if (value.grouped !== undefined && typeof value.grouped !== 'boolean') throw new Error('Modalidad de rutina inválida.')
     const members = new Set(entries.map(entry => entry.id))
@@ -222,6 +233,23 @@ export function parseBackup(input: unknown): ParsedBackup {
     const latest = Array.isArray(value) ? [...value].reverse().find(validWeight) : value
     if (validWeight(latest)) weightsKg[key] = latest
   }
+  const setRecords:SetRecords={}
+  if(data.setRecords!==undefined){
+    if(!isRecord(data.setRecords))throw new Error('Registros de series inválidos.')
+    for(const [key,value] of Object.entries(data.setRecords)){
+      const entry=entriesById.get(key)
+      if(!entry||!Array.isArray(value)||value.length!==entry.sets||!value.every((item,i)=>item===null||(completed[key]?.[i]===true&&validSetRecord(item))))throw new Error('Registros de series inválidos.')
+      setRecords[key]=value
+    }
+  }
+  const sessions:Sessions={}
+  if(data.sessions!==undefined){
+    if(!isRecord(data.sessions))throw new Error('Sesiones inválidas.')
+    for(const [key,value] of Object.entries(data.sessions)){
+      if(!routines.some(r=>r.id===key)||!validSession(value))throw new Error('Sesiones inválidas.')
+      sessions[key]=value
+    }
+  }
   return { version: input.version, settings,
-    data: { exercises, routines, completed, weightsKg, mode: data.mode as ThemeMode, accent: data.accent as Accent } }
+    data: migrateWorkoutData({ exercises, routines, completed, weightsKg, setRecords, sessions, mode: data.mode as ThemeMode, accent: data.accent as Accent }) }
 }
