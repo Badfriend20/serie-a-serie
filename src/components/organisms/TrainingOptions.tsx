@@ -26,7 +26,7 @@ const Option=styled.div`
   >button {margin-left:auto;}
 `
 const Notice=styled.p`margin:.15rem 0 .55rem; font-size:.78rem; color:${({theme})=>theme.muted}; overflow-wrap:anywhere;`
-export function TrainingOptions({timer,grouped,hasBlocks,compact,onGrouped,onCompact}:{timer:Timer;grouped:boolean;hasBlocks:boolean;compact:boolean;onGrouped:(value:boolean)=>void;onCompact:(value:boolean)=>void}){
+export function TrainingOptions({timer,grouped,hasBlocks,compact,showClock,onGrouped,onCompact,onShowClock}:{timer:Timer;grouped:boolean;hasBlocks:boolean;compact:boolean;showClock:boolean;onShowClock:(value:boolean)=>void;onGrouped:(value:boolean)=>void;onCompact:(value:boolean)=>void}){
   const [open,setOpen]=useState(false)
   return <Shell aria-label="Opciones de entrenamiento">
     <Header type="button" aria-expanded={open} aria-controls="training-options-panel" onClick={()=>setOpen(v=>!v)}>
@@ -35,6 +35,7 @@ export function TrainingOptions({timer,grouped,hasBlocks,compact,onGrouped,onCom
       <Icon name="chevron" width="18" height="18" style={{flexShrink:0,transform:open?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
     </Header>
     <Collapse open={open} id="training-options-panel"><Body>
+      <Option><div><strong>Mostrar cronómetro</strong><small>Ocultar el tiempo no detiene el registro.</small></div><ToggleSwitch left="No" right="Sí" checked={showClock} label="Mostrar tiempo de entrenamiento" onChange={onShowClock}/></Option>
       <Option><div><strong>Temporizador de descanso</strong><small>Inicia el descanso automáticamente.</small></div><ToggleSwitch left="No" right="Sí" checked={timer.enabled} label="Temporizador de descanso" onChange={timer.toggle}/></Option>
       <Option><div><strong>Notificaciones</strong><small>{!timer.alertsAvailable?'No disponibles en este navegador.':timer.enabled?'Avisos al terminar el descanso fuera de la app.':'Activa el temporizador para recibir avisos.'}</small></div><ToggleSwitch left="No" right="Sí" checked={timer.alertsEnabled} label="Notificaciones de descanso" disabled={timer.alertsPending||(!timer.alertsEnabled&&(!timer.alertsAvailable||!timer.enabled))} onChange={value=>void timer.setAlerts(value)}/></Option>
       {timer.alertMessage&&<Notice role="status">{timer.alertMessage}</Notice>}
