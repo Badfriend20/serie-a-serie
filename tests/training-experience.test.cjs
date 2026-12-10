@@ -72,3 +72,33 @@ test('new optional preferences round trip and legacy backups remain valid',()=>{
   assert.deepEqual(parseBackup(createBackup(emptyData,base)).settings,base)
   assert.throws(()=>parseBackup(createBackup(emptyData,{...base,haptics:'yes'})),/preferencias/)
 })
+
+const {estimateTrainingDuration,formatTrainingEstimate}=load('trainingDuration')
+const repEntry=(id,sets,count,restSeconds=90,perSide=false)=>({id,exerciseId:id,sets,restSeconds,target:{type:'reps',count,perSide}})
+const durationRoutine=(entries,block)=>({id:'duration',name:'Duration',entries,...(block?{grouped:true,blocks:[block]}:{})})
+test('duration includes time targets, bilateral work, default rest and no final rest',()=>{
+  const a={...repEntry('a',1,10),restSeconds:undefined,target:{type:'time',seconds:300}}
+  const b=repEntry('b',2,10,60,true)
+  assert.deepEqual(estimateTrainingDuration(durationRoutine([a,b])),{minSeconds:570,maxSeconds:570})
+})
+test('duration follows block rounds, each, none and uneven sets',()=>{
+  const entries=[repEntry('a',2,10),repEntry('b',1,10)]
+  const block={id:'g',name:'Block',entryIds:['a','b'],restMode:'round',restSeconds:75}
+  const r=durationRoutine(entries,block)
+  assert.deepEqual(estimateTrainingDuration(r),{minSeconds:185,maxSeconds:205})
+  assert.deepEqual(estimateTrainingDuration({...r,grouped:false}),{minSeconds:270,maxSeconds:270})
+  assert.deepEqual(estimateTrainingDuration(durationRoutine(entries,{...block,restMode:'each'})),{minSeconds:270,maxSeconds:270})
+  assert.deepEqual(estimateTrainingDuration(durationRoutine(entries,{...block,restMode:'none'})),{minSeconds:130,maxSeconds:170})
+})
+test('remaining estimate handles partial rounds, active rest and completion',()=>{
+  const r=durationRoutine([repEntry('a',2,10),repEntry('b',2,10)],{id:'g',name:'Block',entryIds:['a','b'],restMode:'round',restSeconds:75})
+  assert.deepEqual(estimateTrainingDuration(r,{a:[true,false],b:[true,false]},30),{minSeconds:110,maxSeconds:130})
+  assert.deepEqual(estimateTrainingDuration(r,{a:[true,true],b:[true,true]},90),{minSeconds:0,maxSeconds:0})
+  assert.equal(formatTrainingEstimate({minSeconds:110,maxSeconds:130}),'~2–3 min')
+})
+test('duration preference round trips, rejects invalid values and remains optional',()=>{
+  const settings={timerEnabled:true,weightUnit:'lb',restAlerts:false}
+  for(const value of [true,false])assert.deepEqual(parseBackup(createBackup(emptyData,{...settings,showEstimatedDuration:value})).settings,{...settings,showEstimatedDuration:value})
+  assert.deepEqual(parseBackup(createBackup(emptyData,settings)).settings,settings)
+  assert.throws(()=>parseBackup(createBackup(emptyData,{...settings,showEstimatedDuration:'yes'})),/preferencias/)
+})

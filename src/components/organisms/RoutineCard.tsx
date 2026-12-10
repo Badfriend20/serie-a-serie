@@ -3,7 +3,7 @@ import styled, { keyframes } from 'styled-components'
 import { useAppStore } from '../../store'
 import { SessionClock } from '../molecules/SessionClock'
 import { WorkoutSummary } from './WorkoutSummary'
-import { readCompact,readShowSessionClock,readWeightUnit,saveUiState,subscribeUiState } from '../../uiState'
+import { readCompact,readShowSessionClock,readShowEstimatedDuration,readWeightUnit,saveUiState,subscribeUiState } from '../../uiState'
 import { cleanExerciseName,sessionIsFinished } from '../../workout'
 import { Button } from '../atoms/Button'
 import { ProgressBar } from '../atoms/ProgressBar'
@@ -18,6 +18,7 @@ import { motion, checkIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
 import { RestTimerPlayer } from '../molecules/RestTimerPlayer'
 import { TrainingOptions } from './TrainingOptions'
+import { estimateTrainingDuration,formatTrainingEstimate } from '../../trainingDuration'
 
 const Header = styled.div`display:flex; justify-content:space-between; align-items:start; gap:1rem; h2 { margin:0; font-size:1.25rem; overflow-wrap:anywhere; }`
 const StickySummary = styled.div`
@@ -86,6 +87,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   const sessionAction=useAppStore(state=>state.sessionAction)
   const compact=useSyncExternalStore(subscribeUiState,readCompact)
   const showClock=useSyncExternalStore(subscribeUiState,readShowSessionClock)
+  const showEstimate=useSyncExternalStore(subscribeUiState,readShowEstimatedDuration)
   const unit=useSyncExternalStore(subscribeUiState,readWeightUnit)
   const [showSummary,setShowSummary]=useState(false)
   const routines = useAppStore(state => state.routines)
@@ -107,6 +109,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   const hasBlocks = routine?.blocks?.some(block => block.entryIds.length >= 2) ?? false
   const { total, done, percent, complete } = routine ? getRoutineProgress(routine, completed) : { total: 0, done: 0, percent: 0, complete: false }
   const finalized=sessionIsFinished(session,complete)
+  const estimate=showEstimate&&routine&&total>0&&!finalized?formatTrainingEstimate(estimateTrainingDuration(routine,completed,timer.remaining??0)):null
   const wasComplete = useRef(complete)
   const [celebrating, setCelebrating] = useState(false)
   const hasWeights = routine?.entries.some(entry => weightsKg[entry.id] !== undefined) ?? false
@@ -153,14 +156,14 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
       <StickySummary>
         <Header>
-          <div><h2>{routine?.name}</h2><Muted>{done} de {total} series · {finishedExercises}/{routine?.entries.length ?? 0} ejercicios</Muted></div>
+          <div><h2>{routine?.name}</h2><Muted>{done} de {total} series · {finishedExercises}/{routine?.entries.length ?? 0} ejercicios{estimate&&<> · <span title="Estimación según series, descansos y cambios de equipo">{session||done>0?'Restante':'Est.'} {estimate}</span></>}</Muted></div>
           <Score><Percent>{percent}%</Percent></Score>
         </Header>
         <Progress><ProgressBar value={percent} label={`Avance de ${routine?.name}`} /></Progress>
 
         {total>0&&<SessionClock session={session} finished={finalized} showTime={showClock} onAction={action=>sessionAction(id,action)}/>}
       </StickySummary>
-      <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} showClock={showClock} onShowClock={checked=>saveUiState('showSessionClock',String(checked))} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
+      <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} showClock={showClock} showEstimate={showEstimate} onShowEstimate={checked=>saveUiState('showEstimatedDuration',String(checked))} onShowClock={checked=>saveUiState('showSessionClock',String(checked))} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
       {finalized?<Completion role="status">{complete?"✓ ¡Rutina completada!":"Entrenamiento finalizado"}<Muted>{done}/{total} series · {percent}% de cumplimiento</Muted><Actions style={{marginTop:".55rem"}}><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button><Button size="small" onClick={()=>void requestReopen()}><Icon name="refresh" width="16" height="16"/> Reabrir entrenamiento</Button></Actions></Completion>:(session||done>0)&&<Actions style={{marginTop:".65rem"}}><Button size="small" onClick={()=>void finishTraining()}>Finalizar entrenamiento</Button></Actions>}
       {celebrating && <Celebration aria-hidden="true">
         <FestiveBadge>🎉 ¡Rutina completada!</FestiveBadge>
