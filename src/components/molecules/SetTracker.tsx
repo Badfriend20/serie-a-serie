@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import type { RoutineEntry } from '../../model'
@@ -28,7 +28,30 @@ const Details = styled.span`color:${({theme})=>theme.muted}; font-size:.78rem; f
 const Status = styled.span<{ $state:string }>`
   font-size:.75rem; font-weight:750; color:${({theme,$state})=>$state==='Completado'?theme.success:$state==='Pendiente'?theme.muted:theme.accentStrong};
 `
-const Count = styled.span`flex:none; font-variant-numeric:tabular-nums; font-weight:750; color:${({theme})=>theme.muted};`
+const HeaderControls = styled.span`display:flex; flex:none; align-items:center; gap:8px;`
+const HeaderCircle = styled.span`
+  position:relative; display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:50%;
+  font-variant-numeric:tabular-nums;
+`
+const Count = styled(HeaderCircle)<{ $complete:boolean }>`
+  background:${({theme})=>theme.elevated}; color:${({theme,$complete})=>$complete?theme.success:theme.text};
+  font-size:.75rem; font-weight:750;
+`
+const Ring = styled.svg`position:absolute; inset:0; width:100%; height:100%; pointer-events:none;`
+const RingTrack = styled.circle`fill:none; stroke:${({theme})=>theme.border}; stroke-width:3;`
+const RingFill = styled.circle`
+  fill:none; stroke:${({theme})=>theme.success}; stroke-width:3; stroke-linecap:round;
+  transition:stroke-dashoffset ${motion.normal}ms ${motion.ease},opacity ${motion.fast}ms ease;
+`
+const Disclosure = styled(HeaderCircle)<{ $expanded:boolean }>`
+  background:${({theme,$expanded})=>$expanded?theme.accent:theme.elevated};
+  border:1px solid ${({theme})=>theme.accentStrong};
+  color:${({theme,$expanded})=>$expanded?theme.onAccent:theme.accentStrong};
+  transition:background ${motion.fast}ms ease,color ${motion.fast}ms ease,transform ${motion.fast}ms ease;
+  svg { transform:rotate(${({$expanded})=>$expanded?180:0}deg); transition:transform ${motion.normal}ms ${motion.ease}; }
+  ${Heading}:active & { transform:scale(.94); }
+  @media(hover:hover){ ${Heading}:hover & { border-width:2px; } }
+`
 const Content = styled.div`display:grid; gap:.55rem; min-width:0;`
 const DetailsPanel=styled.div`display:grid; gap:.45rem; min-width:0; padding:.55rem; border-top:1px solid ${({theme})=>theme.border}; background:${({theme})=>theme.elevated}; border-radius:${({theme})=>theme.radius.sm};`
 const Grid = styled.div`display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem;`
@@ -53,6 +76,8 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
   entry:RoutineEntry; index:number; onSetCompleted:(setIndex:number)=>void; onSetUncompleted?:()=>void;
   showRest?:boolean; active?:boolean; suggestedIndex?:number; compact?:boolean; locked?:boolean; onRequestReopen?:()=>Promise<boolean>
 }) {
+  const contentId=useId()
+  const detailsId=useId()
   const marks = useAppStore(state=>state.completed[entry.id])
   const records=useAppStore(state=>state.setRecords?.[entry.id])
   const weight=useAppStore(state=>state.weightsKg[entry.id])
@@ -75,20 +100,30 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
   const [collapsed,setCollapsed] = useState(()=>complete && autoCollapse)
   useEffect(()=>{setCollapsed(complete && autoCollapse)},[complete,autoCollapse])
   const showDetails=!compact||detailsOpen
+  const expanded=!collapsed&&showDetails
+  const progress=entry.sets>0?done/entry.sets*100:0
   const editingRecord=edit?records?.[edit.index]:null
   return <Shell $state={state} $compact={compact}>
-    <Heading aria-expanded={compact?!collapsed&&detailsOpen:!collapsed} onClick={()=>{if(compact){if(collapsed){setCollapsed(false);setDetailsOpen(true)}else if(complete&&detailsOpen&&autoCollapse){setCollapsed(true);setDetailsOpen(false)}else setDetailsOpen(value=>!value)}else setCollapsed(value=>!value)}}>
+    <Heading type="button" aria-expanded={expanded} aria-controls={compact?contentId+' '+detailsId:contentId} onClick={()=>{if(compact){if(collapsed){setCollapsed(false);setDetailsOpen(true)}else if(complete&&detailsOpen&&autoCollapse){setCollapsed(true);setDetailsOpen(false)}else setDetailsOpen(value=>!value)}else setCollapsed(value=>!value)}}>
       <ExerciseNumber aria-hidden="true">{index}</ExerciseNumber><Title>
         <strong>{title??'Ejercicio eliminado'}</strong>
         <Status $state={state}>{state}{compact&&' · '+weightLabel}{compact&&showRest&&' · '+(entry.restSeconds??DEFAULT_REST_SECONDS)+' s'}</Status>
         {target&&<Details>{entry.sets} × {target}</Details>}
         {!collapsed && showDetails && existingDetails && <Details>{existingDetails}</Details>}
         {!collapsed && showDetails && entry.note?.trim() && <Details>{entry.note.trim()}</Details>}
-      </Title><Count>{done}/{entry.sets}</Count>
-      <Icon name={complete?'check':'chevron'} width="18" height="18" style={{flexShrink:0,transform:!complete&&!collapsed&&showDetails?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/>
+      </Title><HeaderControls>
+        <Count $complete={complete}>
+          <Ring viewBox="0 0 44 44" aria-hidden="true" focusable="false">
+            <RingTrack cx="22" cy="22" r="20.5"/>
+            <RingFill cx="22" cy="22" r="20.5" pathLength="100" strokeDasharray="100" strokeDashoffset={100-progress} opacity={progress>0?1:0} transform="rotate(-90 22 22)"/>
+          </Ring>
+          {done}/{entry.sets}
+        </Count>
+        <Disclosure $expanded={expanded} aria-hidden="true"><Icon name="chevron" width="22" height="22"/></Disclosure>
+      </HeaderControls>
     </Heading>
-    <Collapse open={!collapsed}><Content>
-      <Collapse open={showDetails}><DetailsPanel><ExerciseWeight entryId={entry.id} exerciseName={title}/></DetailsPanel></Collapse>
+    <Collapse open={!collapsed} id={contentId}><Content>
+      <Collapse open={showDetails} id={detailsId}><DetailsPanel><ExerciseWeight entryId={entry.id} exerciseName={title}/></DetailsPanel></Collapse>
       <Grid aria-label={'Series de '+(name??'ejercicio')}>
         {Array.from({length:entry.sets},(_,setIndex)=>{
           const marked=marks?.[setIndex]===true
