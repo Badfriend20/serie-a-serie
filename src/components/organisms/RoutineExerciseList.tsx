@@ -15,6 +15,7 @@ import { Button } from '../atoms/Button'
 import { TextField } from '../atoms/TextField'
 import { cleanExerciseName,targetLabel } from '../../workout'
 import { RoutineEntrySettings } from '../molecules/RoutineEntrySettings'
+import { ExerciseWeight } from '../molecules/ExerciseWeight'
 import { EditorStack, EditorNote, EditorActions, EditorHeading, EditorPanel, EditorField,
   EditorRowBody, EditorDisclosure, EditorIndex, EditorBadge, EditorDivider } from '../molecules/routineEditorStyles'
 
@@ -89,9 +90,9 @@ export function RoutineExerciseList({routine,detail,onDetail}:{routine:Routine;d
       </Form>}</MotionPanel>
       <EditorNote role="status">Cada ejercicio nuevo comienza con 3 series.</EditorNote>
     </EditorPanel></Collapse>
-    {!entries.length && <EditorPanel><h3>Tu rutina está vacía</h3><EditorNote>Agrega ejercicios del catálogo o crea uno nuevo. Después podrás ajustar sus series y descansos.</EditorNote>
+    {!entries.length && <EditorPanel><h3>Tu rutina está vacía</h3><EditorNote>Agrega ejercicios del catálogo o crea uno nuevo. Después podrás ajustar su peso, series y descansos.</EditorNote>
       {!adding && <Button variant="primary" onClick={() => onDetail({kind:'add'})}>Agregar primer ejercicio</Button>}</EditorPanel>}
-    {entries.length > 0 && <EditorHeading><EditorNote>{ordering ? 'Usa las flechas para cambiar el orden individual.' : 'Toca un ejercicio para modificar sus series, notas y descanso.'}</EditorNote><Button size="small" onClick={() => { onDetail(ordering?undefined:{kind:'order'}) }} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>}
+    {entries.length > 0 && <EditorHeading><EditorNote>{ordering ? 'Usa las flechas para cambiar el orden individual.' : 'Toca un ejercicio para modificar su peso, series, notas y descanso.'}</EditorNote><Button size="small" onClick={() => { onDetail(ordering?undefined:{kind:'order'}) }} aria-expanded={ordering}>{ordering ? 'Listo' : 'Reordenar'}</Button></EditorHeading>}
     <FeedbackToast message={feedback.message}/>
     {entries.length > 0 && <ExerciseList ref={reorder.ref}>{entries.map((entry, index) => {
       const open = expanded === entry.id
@@ -118,6 +119,7 @@ export function RoutineExerciseList({routine,detail,onDetail}:{routine:Routine;d
             <strong aria-live="polite">{entry.sets}</strong>
             <Button size="small" aria-label={'Agregar una serie a ' + label} disabled={entry.sets >= MAX_SETS_PER_EXERCISE} onClick={() => setCount(id, entry.id, entry.sets + 1)}>+</Button>
           </Stepper></Controls>
+          <ExerciseWeight entryId={entry.id} exerciseName={label.split(' · ')[0]} />
           <RoutineEntrySettings routineId={id} entry={entry} />
           <EditorDivider />
           <EditorNote>Posición {index + 1} de {entries.length} en el entrenamiento individual.</EditorNote>

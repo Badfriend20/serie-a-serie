@@ -199,3 +199,23 @@ test('summary displays both units from the original mass, in preferred order',()
   assert.deepEqual(formatSummaryMass(0,'kg'),{primary:'0 kg',secondary:'0 lb'})
   assert.deepEqual(formatSummaryMass(3000*KG_PER_LB,'lb'),{primary:(3000).toLocaleString('es-MX')+' lb',secondary:(3000*KG_PER_LB).toLocaleString('es-MX',{maximumFractionDigits:1})+' kg'})
 })
+
+test('shared exercise weight is per routine entry, persisted in backups and does not rewrite recorded sets',()=>{
+  const store=load('store').useAppStore
+  const first={id:'first',exerciseId:'e',sets:2},second={id:'second',exerciseId:'e',sets:2}
+  store.getState().importData({...base,routines:[{id:'r',name:'R',entries:[first]},{id:'s',name:'S',entries:[second]}],completed:{},weightsKg:{first:10,second:20},setRecords:{},sessions:{}})
+  store.getState().setWeightKg('first',15)
+  store.getState().toggleSet('first',0)
+  store.getState().setWeightKg('first',25)
+  const state=store.getState()
+  assert.equal(state.weightsKg.first,25)
+  assert.equal(state.weightsKg.second,20)
+  assert.equal(state.setRecords.first[0].weightKg,15)
+  const {exercises,routines,completed,weightsKg,setRecords,sessions,mode,accent}=state
+  const restored=m.parseBackup(m.createBackup({exercises,routines,completed,weightsKg,setRecords,sessions,mode,accent},settings)).data
+  assert.equal(restored.weightsKg.first,25)
+  assert.equal(restored.setRecords.first[0].weightKg,15)
+  store.getState().setWeightKg('first',null)
+  assert.equal(store.getState().weightsKg.first,undefined)
+  assert.equal(store.getState().weightsKg.second,20)
+})
