@@ -190,3 +190,12 @@ test('resetting a finalized session leaves routine idle until explicitly startin
     assert.equal(s.completed.one[0],true)
   }finally{Date.now=now}
 })
+
+test('summary displays both units from the original mass, in preferred order',()=>{
+  const {formatSummaryMass}=load('summaryMass')
+  const {KG_PER_LB}=load('config')
+  assert.deepEqual(formatSummaryMass(30*KG_PER_LB,'lb'),{primary:'30 lb',secondary:'13.6 kg'})
+  assert.deepEqual(formatSummaryMass(30*KG_PER_LB,'kg'),{primary:'13.6 kg',secondary:'30 lb'})
+  assert.deepEqual(formatSummaryMass(0,'kg'),{primary:'0 kg',secondary:'0 lb'})
+  assert.deepEqual(formatSummaryMass(3000*KG_PER_LB,'lb'),{primary:(3000).toLocaleString('es-MX')+' lb',secondary:(3000*KG_PER_LB).toLocaleString('es-MX',{maximumFractionDigits:1})+' kg'})
+})
