@@ -12,7 +12,7 @@ import { Surface } from '../components/atoms/Surface'
 import { pauseSession } from '../workout'
 import { clearRestNotification } from '../restAlerts'
 import { MAX_BACKUP_BYTES } from '../config'
-import { readTimerEnabled, readUiState, readWeightUnit, saveUiState, readHaptics, readCollapseCompleted, readCompact, readShowSessionClock } from '../uiState'
+import { readTimerEnabled, readUiState, readWeightUnit, saveUiState, readHaptics, readCollapseCompleted, readCompact, readShowSessionClock, readShowEstimatedDuration } from '../uiState'
 
 const Stack = styled.div`display:grid; gap:1rem;`
 const Group = styled.div`display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.65rem;`
@@ -43,7 +43,7 @@ export function SettingsPage({ updates, onImported }: { updates: PwaUpdates; onI
     const now=Date.now()
     const savedSessions=Object.fromEntries(Object.entries(sessions??{}).map(([id,s])=>[id,{...pauseSession(s,now,s.finished),restUntil:null}]))
     const backup = createBackup({ exercises, routines, completed, weightsKg, mode, accent, setRecords, sessions:savedSessions },
-      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true', haptics:readHaptics(),collapseCompleted:readCollapseCompleted(),compact:readCompact(),showSessionClock:readShowSessionClock() })
+      { timerEnabled: readTimerEnabled(), weightUnit: readWeightUnit(), restAlerts: readUiState('restAlerts') === 'true', haptics:readHaptics(),collapseCompleted:readCollapseCompleted(),compact:readCompact(),showSessionClock:readShowSessionClock(),showEstimatedDuration:readShowEstimatedDuration() })
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -83,6 +83,7 @@ export function SettingsPage({ updates, onImported }: { updates: PwaUpdates; onI
       saveUiState('weightUnit', settings.weightUnit)
       saveUiState('restAlerts', String(settings.restAlerts))
       if(settings.showSessionClock!==undefined)saveUiState('showSessionClock',String(settings.showSessionClock))
+      if(settings.showEstimatedDuration!==undefined)saveUiState('showEstimatedDuration',String(settings.showEstimatedDuration))
       if(settings.compact!==undefined)saveUiState('compact',String(settings.compact))
       if(settings.haptics!==undefined){saveUiState('haptics',String(settings.haptics));setHaptics(settings.haptics)}
       if(settings.collapseCompleted!==undefined){saveUiState('collapseCompleted',String(settings.collapseCompleted));setCollapse(settings.collapseCompleted)}

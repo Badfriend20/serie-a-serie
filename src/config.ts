@@ -13,3 +13,9 @@ export const MAX_REST_SECONDS = 600
 export const TIMER_TICK_MS = 1000
 export const TIMER_FINISHED_DISPLAY_MS = 15_000
 export const TIMER_ALERT_GRACE_MS = 5_000
+
+// Planning assumptions, not measured workout times.
+export const ESTIMATED_SECONDS_PER_REP = 3
+export const ESTIMATED_UNKNOWN_SET_SECONDS = 45
+export const ESTIMATED_TRANSITION_MIN_SECONDS = 20
+export const ESTIMATED_TRANSITION_MAX_SECONDS = 40
