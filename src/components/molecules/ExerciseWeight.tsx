@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useRef, useState, useSyncExternalStore } from 'react'
 import styled from 'styled-components'
 import { useAppStore } from '../../store'
 import { KG_PER_LB, MAX_WEIGHT_KG } from '../../config'
@@ -26,6 +26,7 @@ const Converted = styled.span`color:${({ theme }) => theme.muted}; font-size:.8r
 const display = (value: number | null) => value === null ? '' : String(Math.round(value * 100) / 100)
 
 export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exerciseName: string }) {
+  const fieldsId = useId()
   const weight = useAppStore(state => state.weightsKg[entryId] ?? null)
   const setWeightKg = useAppStore(state => state.setWeightKg)
   const [expanded, setExpanded] = useState(false)
@@ -41,7 +42,7 @@ export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exe
   }
   return (
     <Shell>
-      <Disclosure type="button" aria-expanded={expanded} aria-controls={`weight-fields-${entryId}`}
+      <Disclosure type="button" aria-expanded={expanded} aria-controls={fieldsId}
         aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} peso de ${exerciseName}`}
         onClick={() => { setExpanded(!expanded); setEditing(null) }}>
         <WeightLabel><Icon name="weight" width="18" height="18"/>
@@ -49,7 +50,7 @@ export function ExerciseWeight({ entryId, exerciseName }: { entryId: string; exe
         {!expanded && weight !== null && <><Summary>{display(unit==='lb'?weight/KG_PER_LB:weight)} {unit}</Summary><Label>· {display(unit==='lb'?weight:weight/KG_PER_LB)} {unit==='lb'?'kg':'lb'}</Label></>}
         </WeightLabel><Arrow><Icon name={expanded?'chevron':'edit'} width="18" height="18" style={{transform:expanded?'rotate(180deg)':undefined,transition:'transform '+motion.normal+'ms '+motion.ease}}/></Arrow>
       </Disclosure>
-      <Collapse open={expanded} id={`weight-fields-${entryId}`}><Fields>
+      <Collapse open={expanded} id={fieldsId}><Fields>
         <Input type="number" min="0" max={unit === 'kg' ? MAX_WEIGHT_KG : Math.round(MAX_WEIGHT_KG / KG_PER_LB * 100) / 100} step="any" inputMode="decimal"
           placeholder="—" aria-label={`Peso de ${exerciseName} en ${unit === 'kg' ? 'kilogramos' : 'libras'}`}
           value={editing ?? display(weight === null ? null : unit === 'kg' ? weight : weight / KG_PER_LB)}
