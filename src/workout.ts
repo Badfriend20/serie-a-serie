@@ -112,9 +112,9 @@ export function formatDuration(ms:number):string {
 }
 export function workoutSummary(routine:Routine,data:Pick<AppData,'completed'|'setRecords'>) {
   let reps=0, assumedSets=0, strengthKg=0, warmupKg=0, strengthSets=0, unknownSets=0, unknownLoad=0, timedSeconds=0
-  let warmupSets=0, bodyweightSets=0
+  let warmupSets=0, bodyweightSets=0, bodyweightKg=0, estimatedReps=0, confirmedReps=0, strengthVolumeSets=0, warmupVolumeSets=0, strengthMissingLoad=0
   const exercises=routine.entries.map(entry=>{
-    let done=0, volume=0, count=0, missing=0, weights:number[]=[]
+    let done=0, volume=0, count=0, missing=0, weights:number[]=[], estimated=0, confirmed=0, seconds=0, missingLoad=0, repSets=0, estimatedSets=0
     for(let i=0;i<entry.sets;i++){
       if(!data.completed[entry.id]?.[i])continue
       done++
@@ -124,20 +124,22 @@ export function workoutSummary(routine:Routine,data:Pick<AppData,'completed'|'se
       if(r.kind==='warmup')warmupSets++
       if(r.kind==='bodyweight')bodyweightSets++
       if(r.weightKg!==null&&!weights.includes(r.weightKg))weights.push(r.weightKg)
-      if(r.target?.type==='time'){timedSeconds+=r.target.seconds;continue}
+      if(r.target?.type==='time'){timedSeconds+=r.target.seconds;seconds+=r.target.seconds;continue}
       if(r.reps===null){unknownSets++;missing++;continue}
       const n=r.reps*(r.target?.type==='reps'&&r.target.perSide?2:1)
       reps+=n;count+=n
-      if(r.assumed)assumedSets++
-      if(r.weightKg===null){if(r.kind==='strength'||r.kind==='warmup')unknownLoad++;continue}
+      repSets++
+      if(r.assumed){assumedSets++;estimatedSets++;estimatedReps+=n;estimated+=n}
+      else {confirmedReps+=n;confirmed+=n}
+      if(r.weightKg===null){if(r.kind==='strength'||r.kind==='warmup'){unknownLoad++;missingLoad++;if(r.kind==='strength')strengthMissingLoad++}continue}
       if(r.kind==='strength'||r.kind==='warmup'||r.kind==='bodyweight'){
         const kg=n*r.weightKg*r.loadMultiplier
         volume+=kg
-        if(r.kind==='warmup')warmupKg+=kg
-        else strengthKg+=kg
+        if(r.kind==='warmup'){warmupKg+=kg;warmupVolumeSets++}
+        else {strengthKg+=kg;strengthVolumeSets++;if(r.kind==='bodyweight')bodyweightKg+=kg}
       }
     }
-    return {entryId:entry.id,exerciseId:entry.exerciseId,done,total:entry.sets,reps:count,volume,weights,missing}
+    return {entryId:entry.id,exerciseId:entry.exerciseId,done,total:entry.sets,reps:count,volume,weights,missing,estimatedReps:estimated,confirmedReps:confirmed,timedSeconds:seconds,missingLoad,repSets,estimatedSets}
   })
-  return {reps,assumedSets,strengthKg,warmupKg,strengthSets,warmupSets,bodyweightSets,unknownSets,unknownLoad,timedSeconds,exercises}
+  return {reps,assumedSets,strengthKg,warmupKg,strengthSets,warmupSets,bodyweightSets,unknownSets,unknownLoad,timedSeconds,exercises,bodyweightKg,estimatedReps,confirmedReps,strengthVolumeSets,warmupVolumeSets,strengthMissingLoad}
 }

@@ -11,6 +11,7 @@ import { ExerciseWeight } from './ExerciseWeight'
 import { Collapse } from '../atoms/MotionPanel'
 import { motion, checkIn } from '../../motion'
 import { Icon } from '../atoms/Icon'
+import { SetProgressRing } from '../atoms/SetProgressRing'
 import { ProgressBar } from '../atoms/ProgressBar'
 
 const Shell = styled.div<{ $state:string; $compact:boolean }>`
@@ -32,16 +33,6 @@ const HeaderControls = styled.span`display:flex; flex:none; align-items:center; 
 const HeaderCircle = styled.span`
   position:relative; display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:50%;
   font-variant-numeric:tabular-nums;
-`
-const Count = styled(HeaderCircle)<{ $complete:boolean }>`
-  background:${({theme})=>theme.elevated}; color:${({theme,$complete})=>$complete?theme.success:theme.text};
-  font-size:.75rem; font-weight:750;
-`
-const Ring = styled.svg`position:absolute; inset:0; width:100%; height:100%; pointer-events:none;`
-const RingTrack = styled.circle`fill:none; stroke:${({theme})=>theme.border}; stroke-width:3;`
-const RingFill = styled.circle`
-  fill:none; stroke:${({theme})=>theme.success}; stroke-width:3; stroke-linecap:round;
-  transition:stroke-dashoffset ${motion.normal}ms ${motion.ease},opacity ${motion.fast}ms ease;
 `
 const Disclosure = styled(HeaderCircle)<{ $expanded:boolean }>`
   background:${({theme,$expanded})=>$expanded?theme.accent:theme.elevated};
@@ -101,7 +92,6 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
   useEffect(()=>{setCollapsed(complete && autoCollapse)},[complete,autoCollapse])
   const showDetails=!compact||detailsOpen
   const expanded=!collapsed&&showDetails
-  const progress=entry.sets>0?done/entry.sets*100:0
   const editingRecord=edit?records?.[edit.index]:null
   return <Shell $state={state} $compact={compact}>
     <Heading type="button" aria-expanded={expanded} aria-controls={compact?contentId+' '+detailsId:contentId} onClick={()=>{if(compact){if(collapsed){setCollapsed(false);setDetailsOpen(true)}else if(complete&&detailsOpen&&autoCollapse){setCollapsed(true);setDetailsOpen(false)}else setDetailsOpen(value=>!value)}else setCollapsed(value=>!value)}}>
@@ -112,13 +102,7 @@ export function SetTracker({ entry, index, onSetCompleted, onSetUncompleted, sho
         {!collapsed && showDetails && existingDetails && <Details>{existingDetails}</Details>}
         {!collapsed && showDetails && entry.note?.trim() && <Details>{entry.note.trim()}</Details>}
       </Title><HeaderControls>
-        <Count $complete={complete}>
-          <Ring viewBox="0 0 44 44" aria-hidden="true" focusable="false">
-            <RingTrack cx="22" cy="22" r="20.5"/>
-            <RingFill cx="22" cy="22" r="20.5" pathLength="100" strokeDasharray="100" strokeDashoffset={100-progress} opacity={progress>0?1:0} transform="rotate(-90 22 22)"/>
-          </Ring>
-          {done}/{entry.sets}
-        </Count>
+        <SetProgressRing done={done} total={entry.sets}/>
         <Disclosure $expanded={expanded} aria-hidden="true"><Icon name="chevron" width="22" height="22"/></Disclosure>
       </HeaderControls>
     </Heading>
