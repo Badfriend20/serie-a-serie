@@ -204,7 +204,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
         }}><Icon name="weight" width="17" height="17"/> Borrar pesos</Button>
       </Actions>
       {routine&&finalized&&visible&&<WorkoutSummary routine={routine} data={{exercises,completed,setRecords,sessions}} open={showSummary} onClose={()=>setShowSummary(false)} unit={unit}/>}
-      {timer.enabled && timer.remaining!==null && <RestTimerPlayer timer={timer} next={nextLabel} expanded={visible&&restExpanded&&!finalized} onExpand={()=>{setRestExpanded(true)}} onMinimize={()=>setRestExpanded(false)}/>}
+      {timer.enabled && timer.remaining!==null && <RestTimerPlayer timer={timer} next={nextLabel} expanded={visible&&restExpanded&&!finalized} onExpand={visible?()=>setRestExpanded(true):undefined} onMinimize={()=>setRestExpanded(false)}/>}
     </Surface>
   )
 }

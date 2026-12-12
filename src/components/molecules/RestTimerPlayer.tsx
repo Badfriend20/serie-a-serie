@@ -52,7 +52,7 @@ const Actions = styled.div<{ $large:boolean }>`
 const Next = styled.div`display:grid; gap:.25rem; min-width:0; background:${({theme})=>theme.elevated}; border:1px solid ${({theme})=>theme.border}; border-radius:${({theme})=>theme.radius.md}; padding:.8rem; overflow-wrap:anywhere;`
 const DockButtons = styled.div`display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.35rem; max-width:42%;`
 
-export function RestTimerPlayer({ timer, next, expanded, onExpand, onMinimize }: { timer:Timer; next:string|null; expanded:boolean; onExpand:()=>void; onMinimize:()=>void }) {
+export function RestTimerPlayer({ timer, next, expanded, onExpand, onMinimize }: { timer:Timer; next:string|null; expanded:boolean; onExpand?:()=>void; onMinimize:()=>void }) {
   const ref=useRef<HTMLElement>(null)
   const dialog=useRef<HTMLDialogElement>(null)
   const titleId=useId()
@@ -96,7 +96,7 @@ export function RestTimerPlayer({ timer, next, expanded, onExpand, onMinimize }:
     <Main>{clock}<Info><TimerStatus key={status}>{status}</TimerStatus>
       {remaining===0&&<Muted role="status">Ya puedes continuar.</Muted>}
       {next&&<Muted>Sugerencia: {next}</Muted>}
-    </Info><DockButtons>{remaining>0&&<Button size="small" aria-label="Ampliar temporizador de descanso" onClick={onExpand}>Ampliar</Button>}<Button size="small" onClick={timer.stop}>{remaining===0?'Cerrar':'Omitir'}</Button></DockButtons></Main>
+    </Info><DockButtons>{remaining>0&&onExpand&&<Button size="small" aria-label="Ampliar temporizador de descanso" onClick={onExpand}>Ampliar</Button>}<Button size="small" onClick={timer.stop}>{remaining===0?'Cerrar':'Omitir'}</Button></DockButtons></Main>
     {actions}
   </Dock>,document.body)
 }
