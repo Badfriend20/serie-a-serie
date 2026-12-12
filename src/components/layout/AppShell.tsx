@@ -10,7 +10,7 @@ import { TrainingPage } from '../../pages/TrainingPage'
 import { ExercisesPage } from '../../pages/ExercisesPage'
 import { SettingsPage } from '../../pages/SettingsPage'
 import { useNavigation } from '../../useNavigation'
-import type { Page } from '../../navigation'
+import { isTrainingFocus, type Page } from '../../navigation'
 import { BackButton } from '../atoms/BackButton'
 import { FeedbackToast } from '../molecules/FeedbackToast'
 
@@ -41,8 +41,9 @@ const NavIcon = styled.span<{ $active:boolean }>`
 const Toast = styled.div`animation:${dockIn} ${motion.normal}ms ${motion.ease}; position:fixed; z-index:7; bottom:calc(var(--nav-bottom) + var(--rest-space, 0px) + .75rem); left:50%; transform:translateX(-50%); width:min(95%,500px); padding:1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; background:${({ theme }) => theme.surface}; color:${({ theme }) => theme.text}; border:1px solid ${({ theme }) => theme.border}; border-radius:15px; box-shadow:${({ theme }) => theme.raisedShadow};`
 
 export function AppShell() {
-  const {route,navigate,back,exitNotice}=useNavigation()
+  const {route,navigate,back,exitNotice,returnToTraining,setTrainingFocus}=useNavigation()
   const page=route.page
+  const focused=isTrainingFocus(route)
   const [trainingRevision,setTrainingRevision] = useState(0)
   const updates = usePwaUpdates()
   const [dismissed, setDismissed] = useState(false)
@@ -50,16 +51,16 @@ export function AppShell() {
   const showUpdate = hasUpdate && !dismissed
   return (
     <Frame>
-      <Header><Logo aria-hidden="true"><Icon name="check"/></Logo><Brand>Serie a serie</Brand></Header>
+      <Header hidden={focused}><Logo aria-hidden="true"><Icon name="check"/></Logo><Brand>Serie a serie</Brand></Header>
       <Nav aria-label="Secciones">
         {([['training', 'Entrenar'], ['routines', 'Rutinas'], ['exercises', 'Ejercicios'], ['settings', 'Ajustes']] as [Page, string][]).map(([value, label]) =>
-          <Tab key={value} $active={page === value} aria-current={page === value ? 'page' : undefined} onClick={()=>{if(value!==page)navigate({page:value})}}><NavIcon $active={page === value}><Icon name={value}/></NavIcon><span>{label}</span></Tab>)}
+          <Tab key={value} $active={page === value} aria-current={page === value ? 'page' : undefined} onClick={()=>{if(value!==page){if(value==='training')returnToTraining();else navigate({page:value})}}}><NavIcon $active={page === value}><Icon name={value}/></NavIcon><span>{label}</span></Tab>)}
       </Nav>
       <main>
-        <MotionPanel hidden={page!=='training'}><TrainingPage visible={page==='training'} key={trainingRevision} onCreateRoutine={()=>navigate({page:'routines'})}/></MotionPanel>
+        <MotionPanel hidden={page!=='training'}><TrainingPage visible={page==='training'} focused={focused} onFocusChange={setTrainingFocus} key={trainingRevision} onCreateRoutine={()=>navigate({page:'routines'})}/></MotionPanel>
         {page==='routines'&&<MotionPanel key="routines"><RoutinesPage route={route} navigate={navigate} onBack={back}/></MotionPanel>}
         {page==='exercises'&&<MotionPanel key="exercises"><ExercisesPage editId={route.editId} onEdit={id=>navigate({page:'exercises',...(id?{editId:id}:{})})} onBack={back}/></MotionPanel>}
-        {page==='settings'&&<MotionPanel key="settings"><div style={{marginBottom:'.85rem'}}><BackButton destination="Entrenar" onClick={back}/></div><SettingsPage updates={updates} onImported={()=>setTrainingRevision(value=>value+1)}/></MotionPanel>}
+        {page==='settings'&&<MotionPanel key="settings"><div style={{marginBottom:'.85rem'}}><BackButton destination="Entrenar" onClick={back}/></div><SettingsPage updates={updates} onImported={()=>{setTrainingFocus(false);setTrainingRevision(value=>value+1)}}/></MotionPanel>}
       </main>
       <FeedbackToast info message={exitNotice?'Pulsa Atrás nuevamente para salir.':''}/>
       {(showUpdate || (!hasUpdate && offlineReady)) && <Toast role="status">

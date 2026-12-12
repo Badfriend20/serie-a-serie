@@ -1,4 +1,4 @@
-type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted' | 'compact' | 'showSessionClock' | 'showEstimatedDuration' | 'expandRestTimer'
+type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted' | 'compact' | 'showSessionClock' | 'showEstimatedDuration' | 'expandRestTimer' | 'trainingFocused'
 
 const keyFor = (key: UiKey) => `serie-a-serie:ui:${key}`
 

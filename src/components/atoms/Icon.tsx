@@ -5,6 +5,8 @@ const paths = {
   routines: <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h4"/></>,
   exercises: <><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></>,
   settings: <><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></>,
+  minimize: <path d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/>,
+  maximize: <path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>,
   check: <path d="m5 12 4 4L19 6"/>,
   chevron: <path d="m6 9 6 6 6-6"/>,
   edit: <><path d="m14 5 5 5M4 20l5-1L20 8l-5-5L4 14v6Z"/></>,

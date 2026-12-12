@@ -22,7 +22,7 @@ const Body = styled.span`display:grid; gap:.22rem; flex:1; min-width:0; overflow
 const Detail = styled.span`font-size:.8rem; color:${({theme})=>theme.muted};`
 const Options = styled.div`display:grid; gap:.4rem; max-height: min(50dvh, 360px); overflow:auto; padding:.2rem;`
 const Percent = styled.strong`color:${({theme})=>theme.success}; font-variant-numeric:tabular-nums; flex:none;`
-export function RoutinePicker({ activeId, onSelect }: { activeId: string; onSelect: (id: string) => void }) {
+export function RoutinePicker({ activeId, onSelect,onClear }: { activeId: string; onSelect: (id: string) => void;onClear:()=>void }) {
   const [open,setOpen] = useState(false)
   const routines = useAppStore(state=>state.routines)
   const completed = useAppStore(state=>state.completed)
@@ -40,12 +40,12 @@ export function RoutinePicker({ activeId, onSelect }: { activeId: string; onSele
     <Collapse open={open} id="routine-options"><Options aria-label="Seleccionar rutina">
       {routines.map(routine=>{
         const p = getRoutineProgress(routine,completed)
-        return <Tile key={routine.id} $active={routine.id===activeId} aria-pressed={routine.id===activeId} onClick={()=>{if(routine.id!==activeId)onSelect(routine.id);setOpen(false)}}>
+        return <Tile key={routine.id} $active={routine.id===activeId} aria-pressed={routine.id===activeId} onClick={()=>{onSelect(routine.id);setOpen(false)}}>
           <Body><strong>{routine.name}</strong><Detail>{mode(routine)} · {p.done}/{p.total} series</Detail><ProgressBar value={p.percent} label={'Avance de '+routine.name}/></Body>
           <Percent>{p.percent}%</Percent>{routine.id===activeId && <Icon name="check"/>}
         </Tile>
       })}
-      {active && <Tile onClick={()=>{onSelect(active.id);setOpen(false)}}>Plegar rutina <Icon name="chevron" style={{marginLeft:'auto'}}/></Tile>}
+      {active && <Tile onClick={()=>{onClear();setOpen(false)}}>Deseleccionar rutina <Icon name="chevron" style={{marginLeft:'auto'}}/></Tile>}
     </Options></Collapse>
   </Shell>
 }

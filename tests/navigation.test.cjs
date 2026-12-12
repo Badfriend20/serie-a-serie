@@ -53,3 +53,21 @@ test('history state is namespaced and validates the exit guard and nested route'
   assert.equal(readNavigationEntry(state(rootRoute,false,true)).guarded,true)
   assert.deepEqual(readNavigationEntry(state(edit,false,true)).route,edit)
 })
+
+test('training focus is a child of the training root and Back minimizes it',()=>{
+  const {focusedTrainingRoute:focus,isTrainingFocus,trainingReturnRoute}=mod.exports
+  assert.equal(isTrainingFocus(focus),true)
+  assert.equal(isTrainingFocus(rootRoute),false)
+  assert.equal(parentRoute(focus),rootRoute)
+  assert.equal(routeDepth(focus),1)
+  assert.deepEqual(ancestry(focus),[rootRoute,focus])
+  assert.deepEqual(planNavigation(rootRoute,focus),{back:0,replace:null,push:[focus]})
+  assert.deepEqual(planNavigation(focus,rootRoute),{back:1,replace:null,push:[]})
+  assert.deepEqual(planNavigation(focus,routines),{back:0,replace:routines,push:[]})
+  assert.deepEqual(planNavigation(routines,trainingReturnRoute(true)),{back:0,replace:focus,push:[]})
+  assert.equal(trainingReturnRoute(false),rootRoute)
+  const state=(route,guard=false)=>({[HISTORY_KEY]:{version:1,route,guard}})
+  assert.equal(readNavigationEntry(state(focus,true)),null)
+  assert.deepEqual(readNavigationEntry(state(focus)).route,focus)
+  assert.equal(readNavigationEntry(state({page:'training',focused:'yes'})),null)
+})
