@@ -20,13 +20,14 @@ import { RestTimerPlayer } from '../molecules/RestTimerPlayer'
 import { TrainingOptions } from './TrainingOptions'
 import { estimateTrainingDuration,formatTrainingEstimate } from '../../trainingDuration'
 
-const Header = styled.div`display:flex; justify-content:space-between; align-items:start; gap:1rem; h2 { margin:0; font-size:1.25rem; overflow-wrap:anywhere; }`
+const Header = styled.div`display:flex; justify-content:space-between; align-items:start; gap:.65rem; >div:first-child{flex:1;min-width:0;} h1,h2 { margin:0; font-size:1.25rem; overflow-wrap:anywhere; }`
 const StickySummary = styled.div`
   position: sticky; top: 0; z-index: 2; margin: -1.25rem -1.25rem 0;
   padding: 1rem 1.25rem .85rem; background: ${({ theme }) => theme.surface};
   border-bottom: 1px solid ${({ theme }) => theme.border}; border-radius: 20px 20px 0 0;
 `
-const Score = styled.div`display:grid; justify-items:end; gap:.35rem; flex:none;`
+const Score = styled.div`display:flex; align-items:center; gap:.5rem; flex:none;`
+const FocusButton=styled.button<{ $focused:boolean }>`display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid ${({theme})=>theme.accentStrong};background:${({theme})=>theme.elevated};color:${({theme})=>theme.accentStrong};transition:transform ${motion.fast}ms ease; &:active{transform:scale(.94);}`
 const Percent = styled.strong`color:${({ theme }) => theme.success}; font-size:1.7rem; line-height:1; font-variant-numeric:tabular-nums;`
 const Muted = styled.p`color:${({ theme }) => theme.muted}; margin:.25rem 0 0; font-size:.88rem;`
 const Progress = styled.div`margin-top:1rem;`
@@ -80,7 +81,7 @@ const Round = styled.span<{ $done:boolean; $current:boolean }>`
 `
 const Hint = styled.p`display:flex; align-items:center; gap:.4rem; margin:0; color:${({theme})=>theme.muted}; font-size:.83rem; overflow-wrap:anywhere; svg { flex:none; }`
 
-export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean }) {
+export function RoutineCard({ id, visible=true,focused,onFocusChange }: { id: string;visible?:boolean;focused:boolean;onFocusChange:(focused:boolean)=>void }) {
   const session=useAppStore(state=>state.sessions?.[id])
   const sessions=useAppStore(state=>state.sessions)
   const setRecords=useAppStore(state=>state.setRecords)
@@ -113,6 +114,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   const finalized=sessionIsFinished(session,complete)
   const estimate=showEstimate&&routine&&total>0&&!finalized?formatTrainingEstimate(estimateTrainingDuration(routine,completed,timer.remaining??0)):null
   const wasComplete = useRef(complete)
+  const wasFinalized=useRef(finalized)
   const [celebrating, setCelebrating] = useState(false)
   const hasWeights = routine?.entries.some(entry => weightsKg[entry.id] !== undefined) ?? false
   useEffect(() => {
@@ -129,6 +131,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   }, [complete,finalized,id,visible])
   useEffect(()=>{if(!visible){setShowSummary(false);setCelebrating(false)}},[visible])
   useEffect(()=>{if(finalized)timer.stop()},[finalized])
+  useEffect(()=>{if(finalized&&!wasFinalized.current)onFocusChange(false);wasFinalized.current=finalized},[finalized,onFocusChange])
   const requestReopen=async()=>{
     const current=useAppStore.getState()
     const currentRoutine=current.routines.find(r=>r.id===id)
@@ -136,11 +139,13 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
     if(!sessionIsFinished(current.sessions?.[id],getRoutineProgress(currentRoutine,current.completed).complete))return true
     if(!await confirm({title:'Reabrir entrenamiento',message:'Continuarás la misma sesión. Se conservarán las series, las repeticiones, las cargas registradas y el tiempo acumulado; el tiempo entre sesiones no se suma.',action:'Reabrir'}))return false
     sessionAction(id,'reopen');setShowSummary(false)
-    return useAppStore.getState().sessions?.[id]?.finished===false
+    const reopened=useAppStore.getState().sessions?.[id]?.finished===false
+    if(reopened)onFocusChange(true)
+    return reopened
   }
   const finishTraining=async()=>{
     if(!await confirm({title:'Finalizar entrenamiento',message:done<total?'Quedan '+(total-done)+' series pendientes. Se conservará lo realizado y podrás ver el resumen o reabrir esta sesión.':'Se cerrará esta sesión y podrás consultar su resumen.',action:'Finalizar'}))return
-    timer.stop();sessionAction(id,'finish');if(useAppStore.getState().sessions?.[id]?.finished)setShowSummary(true)
+    timer.stop();sessionAction(id,'finish');if(useAppStore.getState().sessions?.[id]?.finished){onFocusChange(false);setShowSummary(true)}
   }
   const resetTraining=async(startNow:boolean)=>{
     const title=startNow?'Nuevo entrenamiento':'Reiniciar series'
@@ -153,17 +158,18 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
     setShowSummary(false)
     setCelebrating(false)
     if(startNow)sessionAction(id,'start')
+    onFocusChange(startNow)
   }
   return (
     <Surface id={`routine-${id}`} aria-label={routine?.name}>
       <StickySummary>
         <Header>
-          <div><h2>{routine?.name}</h2><Muted>{done} de {total} series · {finishedExercises}/{routine?.entries.length ?? 0} ejercicios{estimate&&<> · <span title="Estimación según series, descansos y cambios de equipo">{session||done>0?'Restante':'Est.'} {estimate}</span></>}</Muted></div>
-          <Score><Percent>{percent}%</Percent></Score>
+          <div>{focused?<h1>{routine?.name}</h1>:<h2>{routine?.name}</h2>}<Muted>{done} de {total} series · {finishedExercises}/{routine?.entries.length ?? 0} ejercicios{estimate&&<> · <span title="Estimación según series, descansos y cambios de equipo">{session||done>0?'Restante':'Est.'} {estimate}</span></>}</Muted></div>
+          <Score><Percent>{percent}%</Percent><FocusButton type="button" $focused={focused} aria-label={focused?'Minimizar rutina':'Enfocar rutina'} title={focused?'Minimizar rutina':'Enfocar rutina'} aria-pressed={focused} onClick={()=>onFocusChange(!focused)}><Icon name={focused?'minimize':'maximize'} width="22" height="22"/></FocusButton></Score>
         </Header>
         <Progress><ProgressBar value={percent} label={`Avance de ${routine?.name}`} /></Progress>
 
-        {total>0&&<SessionClock session={session} finished={finalized} showTime={showClock} onAction={action=>sessionAction(id,action)}/>}
+        {total>0&&<SessionClock session={session} finished={finalized} showTime={showClock} onAction={action=>{sessionAction(id,action);if(action==='start'&&useAppStore.getState().sessions?.[id]?.runningSince!=null)onFocusChange(true)}}/>}
       </StickySummary>
       <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} showClock={showClock} showEstimate={showEstimate} expandRest={expandRest} onExpandRest={checked=>{saveUiState('expandRestTimer',String(checked));setRestExpanded(checked)}} onShowEstimate={checked=>saveUiState('showEstimatedDuration',String(checked))} onShowClock={checked=>saveUiState('showSessionClock',String(checked))} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
       {finalized?<Completion role="status">{complete?"✓ ¡Rutina completada!":"Entrenamiento finalizado"}<Muted>{done}/{total} series · {percent}% de cumplimiento</Muted><Actions style={{marginTop:".55rem"}}><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button><Button size="small" onClick={()=>void requestReopen()}><Icon name="refresh" width="16" height="16"/> Reabrir entrenamiento</Button></Actions></Completion>:(session||done>0)&&<Actions style={{marginTop:".65rem"}}><Button size="small" onClick={()=>void finishTraining()}>Finalizar entrenamiento</Button></Actions>}
@@ -188,6 +194,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
               setLastEntry(entry.id)
               const state = useAppStore.getState()
               const current = state.routines.find(item => item.id === id)
+              if(!session&&state.sessions?.[id]&&!state.sessions[id].finished)onFocusChange(true)
               const seconds = current ? getRestAfterSet(current, entry, setIndex, state.completed) : null
               if (seconds === null) timer.stop()
               else {setRestExpanded(expandRest);timer.start(seconds)}
