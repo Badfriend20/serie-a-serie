@@ -219,3 +219,25 @@ test('shared exercise weight is per routine entry, persisted in backups and does
   assert.equal(store.getState().weightsKg.first,undefined)
   assert.equal(store.getState().weightsKg.second,20)
 })
+
+test('summary separates estimated and confirmed reps, timed work and additional bodyweight load',()=>{
+  const reps={type:'reps',count:10,perSide:false}
+  const entries=[{id:'a',exerciseId:'e',sets:3,target:reps,kind:'strength'},{id:'b',exerciseId:'u',sets:2,target:reps,kind:'bodyweight'},{id:'c',exerciseId:'t',sets:2,target:{type:'time',seconds:60},kind:'cardio'},{id:'d',exerciseId:'a',sets:1,target:reps,kind:'warmup'}]
+  const [a,b,c,d]=entries
+  const records={a:[w.makeSetRecord(a,20,'Remo'),w.changeReps(w.makeSetRecord(a,25,'Remo'),8),w.makeSetRecord(a,undefined,'Remo')],b:[w.makeSetRecord(b,5,'Peso corporal'),w.makeSetRecord(b,undefined,'Peso corporal')],c:[w.makeSetRecord(c,undefined,'Cardio'),w.makeSetRecord(c,undefined,'Cardio')],d:[w.makeSetRecord(d,5,'Aprox.')]}
+  const sum=w.workoutSummary({id:'r',name:'R',entries},{completed:{a:[true,true,true],b:[true,true],c:[true,false],d:[true]},setRecords:records})
+  assert.equal(sum.reps,58);assert.equal(sum.confirmedReps,8);assert.equal(sum.estimatedReps,50)
+  assert.equal(sum.strengthKg,450);assert.equal(sum.bodyweightKg,50);assert.equal(sum.warmupKg,50)
+  assert.equal(sum.strengthSets,3);assert.equal(sum.bodyweightSets,2);assert.equal(sum.strengthVolumeSets,3)
+  assert.equal(sum.strengthMissingLoad,1);assert.equal(sum.unknownLoad,1)
+  assert.equal(sum.exercises[0].estimatedReps,20);assert.equal(sum.exercises[0].confirmedReps,8)
+  assert.equal(sum.exercises[0].missingLoad,1);assert.equal(sum.exercises[1].missingLoad,0)
+  assert.equal(sum.exercises[2].timedSeconds,60);assert.equal(sum.exercises[2].missingLoad,0);assert.equal(sum.exercises[2].repSets,0)
+  assert.equal(sum.timedSeconds,60)
+})
+test('summary preserves recorded zero reps, zero load and legacy missing marks',()=>{
+  const entry={id:'a',exerciseId:'e',sets:3,target:{type:'reps',count:12,perSide:true},kind:'strength'}
+  const sum=w.workoutSummary({id:'r',name:'R',entries:[entry]},{completed:{a:[true,true,true]},setRecords:{a:[w.changeReps(w.makeSetRecord(entry,0,'Remo'),0),w.makeSetRecord(entry,2,'Remo')]}})
+  assert.equal(sum.exercises[0].repSets,2);assert.equal(sum.estimatedReps,24);assert.equal(sum.confirmedReps,0)
+  assert.equal(sum.strengthVolumeSets,2);assert.equal(sum.strengthKg,48);assert.equal(sum.unknownSets,1)
+})
