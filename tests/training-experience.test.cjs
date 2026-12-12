@@ -102,3 +102,10 @@ test('duration preference round trips, rejects invalid values and remains option
   assert.deepEqual(parseBackup(createBackup(emptyData,settings)).settings,settings)
   assert.throws(()=>parseBackup(createBackup(emptyData,{...settings,showEstimatedDuration:'yes'})),/preferencias/)
 })
+
+test('rest presentation preference preserves compact or focus through backup without requiring a migration',()=>{
+  const settings={timerEnabled:true,weightUnit:'lb',restAlerts:false}
+  for(const value of [true,false])assert.deepEqual(parseBackup(createBackup(emptyData,{...settings,expandRestTimer:value})).settings,{...settings,expandRestTimer:value})
+  assert.deepEqual(parseBackup(createBackup(emptyData,settings)).settings,settings)
+  assert.throws(()=>parseBackup(createBackup(emptyData,{...settings,expandRestTimer:'yes'})),/preferencias/)
+})

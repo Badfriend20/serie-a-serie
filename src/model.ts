@@ -19,7 +19,7 @@ export type AppData = {
   mode: ThemeMode
   accent: Accent
 }
-export type BackupSettings = { timerEnabled: boolean; weightUnit: 'kg' | 'lb'; restAlerts: boolean; haptics?: boolean; collapseCompleted?: boolean; compact?: boolean; showSessionClock?:boolean; showEstimatedDuration?:boolean }
+export type BackupSettings = { timerEnabled: boolean; weightUnit: 'kg' | 'lb'; restAlerts: boolean; haptics?: boolean; collapseCompleted?: boolean; compact?: boolean; showSessionClock?:boolean; showEstimatedDuration?:boolean; expandRestTimer?:boolean }
 export type ParsedBackup = { version: 1 | 2; data: AppData; settings: BackupSettings | null }
 
 export function createBackup(data: AppData, settings: BackupSettings) {
@@ -141,6 +141,7 @@ export function parseBackup(input: unknown): ParsedBackup {
         (input.settings.compact !== undefined && typeof input.settings.compact !== 'boolean') ||
         (input.settings.showSessionClock !== undefined && typeof input.settings.showSessionClock !== 'boolean') ||
         (input.settings.showEstimatedDuration !== undefined && typeof input.settings.showEstimatedDuration !== 'boolean') ||
+        (input.settings.expandRestTimer !== undefined && typeof input.settings.expandRestTimer !== 'boolean') ||
         (input.settings.weightUnit !== 'kg' && input.settings.weightUnit !== 'lb')) {
       throw new Error('Las preferencias del respaldo son inválidas.')
     }
@@ -150,7 +151,8 @@ export function parseBackup(input: unknown): ParsedBackup {
       ...(typeof input.settings.collapseCompleted === 'boolean' ? {collapseCompleted:input.settings.collapseCompleted} : {}),
       ...(typeof input.settings.compact === 'boolean' ? {compact:input.settings.compact} : {}),
       ...(typeof input.settings.showSessionClock === 'boolean' ? {showSessionClock:input.settings.showSessionClock} : {}),
-      ...(typeof input.settings.showEstimatedDuration === 'boolean' ? {showEstimatedDuration:input.settings.showEstimatedDuration} : {}) }
+      ...(typeof input.settings.showEstimatedDuration === 'boolean' ? {showEstimatedDuration:input.settings.showEstimatedDuration} : {}),
+      ...(typeof input.settings.expandRestTimer === 'boolean' ? {expandRestTimer:input.settings.expandRestTimer} : {}) }
   }
   const data = input.data
   if (!Array.isArray(data.exercises) || !Array.isArray(data.routines) || !isRecord(data.completed) ||
