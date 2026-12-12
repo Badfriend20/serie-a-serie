@@ -3,7 +3,7 @@ import styled, { keyframes } from 'styled-components'
 import { useAppStore } from '../../store'
 import { SessionClock } from '../molecules/SessionClock'
 import { WorkoutSummary } from './WorkoutSummary'
-import { readCompact,readShowSessionClock,readShowEstimatedDuration,readWeightUnit,saveUiState,subscribeUiState } from '../../uiState'
+import { readCompact,readShowSessionClock,readShowEstimatedDuration,readExpandRestTimer,readWeightUnit,saveUiState,subscribeUiState } from '../../uiState'
 import { cleanExerciseName,sessionIsFinished } from '../../workout'
 import { Button } from '../atoms/Button'
 import { ProgressBar } from '../atoms/ProgressBar'
@@ -88,6 +88,8 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
   const compact=useSyncExternalStore(subscribeUiState,readCompact)
   const showClock=useSyncExternalStore(subscribeUiState,readShowSessionClock)
   const showEstimate=useSyncExternalStore(subscribeUiState,readShowEstimatedDuration)
+  const expandRest=useSyncExternalStore(subscribeUiState,readExpandRestTimer)
+  const [restExpanded,setRestExpanded]=useState(()=>readExpandRestTimer())
   const unit=useSyncExternalStore(subscribeUiState,readWeightUnit)
   const [showSummary,setShowSummary]=useState(false)
   const routines = useAppStore(state => state.routines)
@@ -163,7 +165,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
 
         {total>0&&<SessionClock session={session} finished={finalized} showTime={showClock} onAction={action=>sessionAction(id,action)}/>}
       </StickySummary>
-      <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} showClock={showClock} showEstimate={showEstimate} onShowEstimate={checked=>saveUiState('showEstimatedDuration',String(checked))} onShowClock={checked=>saveUiState('showSessionClock',String(checked))} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
+      <TrainingOptions timer={timer} grouped={routine?.grouped===true} hasBlocks={hasBlocks} compact={compact} showClock={showClock} showEstimate={showEstimate} expandRest={expandRest} onExpandRest={checked=>{saveUiState('expandRestTimer',String(checked));setRestExpanded(checked)}} onShowEstimate={checked=>saveUiState('showEstimatedDuration',String(checked))} onShowClock={checked=>saveUiState('showSessionClock',String(checked))} onGrouped={checked=>{timer.stop();setGrouped(id,checked)}} onCompact={checked=>saveUiState('compact',String(checked))}/>
       {finalized?<Completion role="status">{complete?"✓ ¡Rutina completada!":"Entrenamiento finalizado"}<Muted>{done}/{total} series · {percent}% de cumplimiento</Muted><Actions style={{marginTop:".55rem"}}><Button size="small" onClick={()=>setShowSummary(true)}>Ver resumen</Button><Button size="small" onClick={()=>void requestReopen()}><Icon name="refresh" width="16" height="16"/> Reabrir entrenamiento</Button></Actions></Completion>:(session||done>0)&&<Actions style={{marginTop:".65rem"}}><Button size="small" onClick={()=>void finishTraining()}>Finalizar entrenamiento</Button></Actions>}
       {celebrating && <Celebration aria-hidden="true">
         <FestiveBadge>🎉 ¡Rutina completada!</FestiveBadge>
@@ -188,7 +190,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
               const current = state.routines.find(item => item.id === id)
               const seconds = current ? getRestAfterSet(current, entry, setIndex, state.completed) : null
               if (seconds === null) timer.stop()
-              else timer.start(seconds)
+              else {setRestExpanded(expandRest);timer.start(seconds)}
             }} />)}
           {block && nextRound && !finalized && <Hint><Icon name="arrow" width="18" height="18"/>Falta {nextRound.missing.map(entry=>nameFor(entry.exerciseId)).join(', ')} para completar la ronda {nextRound.index+1}.</Hint>}
           {block && !nextRound && <Hint><Icon name="check" width="18" height="18"/>Bloque completado</Hint>}
@@ -202,7 +204,7 @@ export function RoutineCard({ id, visible=true }: { id: string;visible?:boolean 
         }}><Icon name="weight" width="17" height="17"/> Borrar pesos</Button>
       </Actions>
       {routine&&finalized&&visible&&<WorkoutSummary routine={routine} data={{exercises,completed,setRecords,sessions}} open={showSummary} onClose={()=>setShowSummary(false)} unit={unit}/>}
-      {timer.enabled && timer.remaining!==null && <RestTimerPlayer timer={timer} next={nextLabel}/>}
+      {timer.enabled && timer.remaining!==null && <RestTimerPlayer timer={timer} next={nextLabel} expanded={visible&&restExpanded&&!finalized} onExpand={visible?()=>setRestExpanded(true):undefined} onMinimize={()=>setRestExpanded(false)}/>}
     </Surface>
   )
 }

@@ -1,4 +1,4 @@
-type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted' | 'compact' | 'showSessionClock' | 'showEstimatedDuration'
+type UiKey = 'page' | 'routine' | 'timer' | 'timerEnabled' | 'weightUnit' | 'restAlerts' | 'haptics' | 'collapseCompleted' | 'compact' | 'showSessionClock' | 'showEstimatedDuration' | 'expandRestTimer'
 
 const keyFor = (key: UiKey) => `serie-a-serie:ui:${key}`
 
@@ -48,3 +48,5 @@ export const readCompact = () => readUiState('compact') === 'true'
 export const readShowSessionClock = () => readUiState('showSessionClock') !== 'false'
 
 export const readShowEstimatedDuration = () => readUiState('showEstimatedDuration') !== 'false'
+
+export const readExpandRestTimer = () => readUiState('expandRestTimer') !== 'false'
