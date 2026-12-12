@@ -179,3 +179,29 @@ MVP nativo propuesto = F01–F05 (incluye las cuatro pantallas, enlace bidirecci
 - [react-native-health-connect](https://github.com/matinzd/react-native-health-connect)
 
 Decisiones pendientes: modelo y versión real del reloj, RN/Capacitor definitivo, almacenamiento móvil, permisos/estrategia de ejecución en segundo plano, política offline y reanudación de sesión, distribución y alcance de biometría. Estas referencias orientan el diseño; no certifican compatibilidad futura ni constituyen una implementación.
+
+## SAS-FUT-002 — Corrección manual de la duración de un entrenamiento
+
+**Estado:** propuesta del 12 de diciembre de 2026, pendiente de aprobación. No implementar ahora. Dependencia: decisión explícita de incorporar historial local de sesiones (relacionado con SAS-FUT-001, sección 5 y fase F06, pero aplicable también a la PWA sin migración nativa).
+
+**Objetivo:** evitar que un olvido al detener el temporizador distorsione las estadísticas históricas. Ejemplo ilustrativo: una sesión de 45 minutos queda registrada como 85 minutos porque el contador siguió activo después de salir del gimnasio.
+
+### Alcance propuesto
+
+- Permitir corregir la duración desde el resumen de una sesión finalizada antes de guardarla y, posteriormente, desde su detalle en el historial.
+- Mostrar duración registrada y duración corregida; permitir introducir horas, minutos y segundos, confirmar, cancelar o restablecer la duración original.
+- Conservar el tiempo original y los eventos de la sesión; guardar la corrección como dato separado, con fecha de modificación. No alterar series, pesos, repeticiones, descansos ni progreso.
+- Validar valores positivos y coherencia con los intervalos conocidos; si una corrección contradice eventos registrados, mostrar una advertencia y definir cómo resolverla antes de guardar. No recalcular automáticamente métricas biométricas ni tiempos por ejercicio sin evidencia suficiente.
+- Usar la duración corregida para totales, promedios y comparativas de duración, mostrando que fue editada manualmente. Definir al implementar la diferencia entre duración total y activa y cómo se corrige cada una.
+- Mantener la misma identidad de sesión al editar, evitar duplicados y conservar compatibilidad con respaldo/importación JSON versionados. No modificar el temporizador de una sesión activa como efecto secundario.
+
+### Criterios de aceptación futuros
+
+- [ ] Corregir una sesión cuyo temporizador quedó activo tras terminar el entrenamiento.
+- [ ] Corregir tanto sesiones completas como parciales finalizadas; cancelar o restaurar el valor original.
+- [ ] Conservar los datos originales y reflejar la duración corregida en resumen e historial, sin duplicar la sesión.
+- [ ] Validar entradas inválidas y discrepancias con marcas de tiempo; no inventar datos ausentes.
+- [ ] Persistir y restaurar la corrección mediante el respaldo cuando se autorice el historial.
+- [ ] No introducir historial, cambios de interfaz ni comportamiento nuevo en el MVP actual como parte de esta propuesta.
+
+Prioridad y diseño de interfaz por decidir cuando se apruebe el historial.
