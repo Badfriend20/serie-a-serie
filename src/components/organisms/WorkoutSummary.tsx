@@ -43,7 +43,7 @@ const Chevron=styled.span<{ $open:boolean }>`
   svg{transform:rotate(${({$open})=>$open?180:0}deg);transition:transform ${motion.normal}ms ${motion.ease};}
 `
 const SectionContent=styled.div`display:grid;gap:.65rem;border-top:1px solid ${({theme})=>theme.border};padding-top:.65rem;`
-const BlockMetrics=styled.div`display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;strong{font-size:1.25rem;font-variant-numeric:tabular-nums;}small{display:block;color:${({theme})=>theme.muted;}`;
+const BlockMetrics=styled.div`display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;strong{font-size:1.25rem;font-variant-numeric:tabular-nums;}small{display:block;color:${({theme})=>theme.muted};}`;
 const BlockTrack=styled.div`height:5px;background:${({theme})=>theme.border};border-radius:99px;overflow:hidden;>span{display:block;height:100%;background:${({theme})=>theme.success};border-radius:inherit;}`;
 const ExerciseInfo=styled.div`flex:1;min-width:0;overflow-wrap:anywhere;`
 const Note=styled.p`margin:0;color:${({theme})=>theme.muted};font-size:.8rem;overflow-wrap:anywhere;`
